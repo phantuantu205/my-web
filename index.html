@@ -2048,6 +2048,21 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||
   else if(b.id==='gsover'){SHEET.ready=true;closeM();drawGs();await syncAllNow()}
   else if(b.id==='gsrest'){closeM();await restore()}});
 
+
+/* ===== Chặn phím F5 / Ctrl+R tự động reload trang & cảnh báo khi rời trang ===== */
+document.addEventListener('keydown', e => {
+  if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) {
+    e.preventDefault();
+    toast('Đã khóa phím tải lại trang (F5) để tránh mất dữ liệu phiên làm việc');
+  }
+});
+window.addEventListener('beforeunload', e => {
+  if (CUR || order.length > 0 || SHF.n > 0) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
 drawCats();drawFavs();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');tick();applyShop();drawLogin();
 </script>
 </body>
