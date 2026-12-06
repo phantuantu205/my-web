@@ -37,11 +37,6 @@ button{cursor:pointer;border:0;background:none}
 .field input:focus,.field select:focus{border-color:var(--g);box-shadow:0 0 0 3px color-mix(in srgb,var(--g) 18%,transparent)}
 .field .eye{position:absolute;right:12px;top:8px;height:40px;padding:0 10px;color:var(--mut);font-weight:500;border-radius:8px}
 .primary{display:block;width:100%;height:56px;border-radius:10px;background:var(--g);color:#fff;font-weight:600;letter-spacing:.2px}
-.demo{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:15px 17px 17px;margin-top:20px}
-.demo .eyebrow{color:var(--gt);font-size:10px;letter-spacing:.5px}
-.demo p{margin:4px 0 14px;font-size:12px;color:var(--mut)}
-.demo button{display:block;width:100%;height:42px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--gt);font-weight:600;font-size:13px;margin-top:10px}
-.demo button.own{border-color:var(--g)}
 .hint{text-align:center;color:var(--mut);font-weight:600;font-size:13px;margin-top:22px}
 /* app */
 header.nav{background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:16px 32px;flex-wrap:wrap}
@@ -203,13 +198,6 @@ main{padding:0 32px 24px}
     <div class="field"><label for="s">Ca làm việc</label>
       <select id="s"><option>Ca sáng (07:00–12:00)</option><option>Ca chiều (12:00–18:00)</option><option>Ca tối (18:00–22:00)</option></select></div>
     <button class="primary" id="go">ĐĂNG NHẬP VÀO HỆ THỐNG</button>
-    <div class="demo">
-      <div class="eyebrow">CHỌN NHANH ĐỂ THUYẾT TRÌNH</div>
-      <p>Quick Demo Switcher · Không cần nhập thông tin</p>
-      <button data-role="staff">Vào thử vai Nhân viên (Quầy / Kho)</button>
-      <button data-role="owner" class="own">Vào thử vai Chủ quán: <span class="shopn">Nguyên Lãng</span> (Toàn quyền)</button>
-      <button data-role="admin">Vào thử vai Quản trị viên (Tài khoản &amp; Sheet)</button>
-    </div>
     <div id="setup" style="text-align:center;margin-top:16px"><button class="outline" id="firstbtn" style="height:44px;font-size:14px;padding:0 18px">Tạo tài khoản quản trị viên đầu tiên</button></div>
     <div class="hint">Hướng dẫn thao tác nhanh</div>
   </div></div>
@@ -421,7 +409,6 @@ $('#go').onclick=async()=>{
   const a=ACC.find(x=>x.user===u);
   if(!a||a.h!==await hashPw(p,a.s)){if(++FAIL>=5){LOCK=Date.now()+30000;FAIL=0}return toast('Sai tên đăng nhập hoặc mật khẩu')}
   FAIL=0;CUR=a;enter(a.role)};
-$$('.demo button').forEach(b=>b.onclick=()=>{const r=b.dataset.role;CUR={user:'demo',name:r==='owner'?SHOP.name:r==='admin'?'Quản trị viên':'Thư',role:r};enter(r)});
 $$('#login input').forEach(i=>i.addEventListener('keydown',e=>e.key==='Enter'&&$('#go').click()));
 function view(v){
   if(ROLE==='staff'&&(v==='kho'||v==='bao'||v==='admin')){toast('Nhân viên không có quyền truy cập mục này');v='pos'}
@@ -1040,11 +1027,13 @@ const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(
 async function hashPw(p,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of s+':'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
 const rnd=()=>{try{return [...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Math.random().toString(36).slice(2)}};
 function applyShop(){const n=SHOP.name;document.title=n+' · Quản lý kho quán cà phê';$$('.shopn').forEach(e=>e.textContent=n);$$('.shopu').forEach(e=>e.textContent=n.toUpperCase());$('#shoptag').textContent=SHOP.tag.toUpperCase()}
-function drawLogin(){$('#setup').hidden=ACC.some(a=>a.role==='admin');$('.demo').hidden=ACC.length>0}
+function drawLogin(){const s=$('#setup');if(s)s.hidden=ACC.some(a=>a.role==='admin')}
 function chkAcc(n,u,p,p2){if(!n)return 'Vui lòng nhập họ tên';if(!/^[a-z0-9._-]{3,30}$/.test(u))return 'Tên đăng nhập gồm 3 đến 30 ký tự: chữ thường không dấu, số, dấu . _ -';if(ACC.some(a=>a.user===u))return 'Tên đăng nhập đã tồn tại';if(p.length<6)return 'Mật khẩu cần ít nhất 6 ký tự';if(p!==p2)return 'Hai mật khẩu không khớp';return ''}
 async function mkAcc(n,u,p,r){const s=rnd();ACC.push({user:u,name:n.slice(0,40),role:r,s,h:await hashPw(p,s)});saveAcc()}
-$('#firstbtn').onclick=()=>{const hasOwner=ACC.some(a=>a.role==='owner');
+const openFirstAdmin=()=>{const hasOwner=ACC.some(a=>a.role==='owner');
   openM(`<h3>Tạo tài khoản quản trị viên</h3><p class="muted">Quản trị viên liên kết Google Sheet và tạo lại tài khoản cho chủ quán. Quản trị viên không bán hàng hay sửa kho.</p>${hasOwner?'':`<label for="fs">Tên quán</label><input id="fs" maxlength="40" value="${esc(SHOP.name)}">`}<label for="fn">Họ tên quản trị viên</label><input id="fn" maxlength="40"><label for="fu">Tên đăng nhập</label><input id="fu" maxlength="30" autocomplete="username"><small>Chữ thường không dấu, số, dấu . _ - (3 đến 30 ký tự)</small><label for="fp">Mật khẩu (ít nhất 6 ký tự)</label><input id="fp" type="password" autocomplete="new-password"><label for="fp2">Nhập lại mật khẩu</label><input id="fp2" type="password" autocomplete="new-password">${hasOwner?'<label for="fou">Xác nhận bằng tài khoản chủ quán hiện có</label><input id="fou" placeholder="Tên đăng nhập chủ quán" autocomplete="off"><input id="fop" type="password" placeholder="Mật khẩu chủ quán" style="margin-top:8px" autocomplete="off">':''}<div class="acts"><button class="btn" id="mc">Hủy</button><button class="btn d" id="fsave">Tạo và đăng nhập</button></div>`)};
+if($('#firstbtn'))$('#firstbtn').onclick=openFirstAdmin;
+document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#firstbtn'))openFirstAdmin()});
 const tmpPw=()=>{const al='abcdefghjkmnpqrstuvwxyz23456789';try{return [...crypto.getRandomValues(new Uint8Array(10))].map(x=>al[x%al.length]).join('')}catch(e){return Array.from({length:10},()=>al[Math.floor(Math.random()*al.length)]).join('')}};
 const ROLEN={owner:'Chủ quán',staff:'Nhân viên',admin:'Quản trị viên'},canMan=a=>ROLE==='admin'||(ROLE==='owner'&&a.role==='staff');
 function openSettings(){
