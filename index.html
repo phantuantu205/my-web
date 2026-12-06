@@ -1,4 +1,4 @@
-html_code = '''<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="utf-8">
@@ -184,8 +184,9 @@ main{padding:0 32px 24px}
       <p>Quick Demo Switcher · Không cần nhập thông tin</p>
       <button data-role="staff">Vào thử vai Nhân viên (Quầy / Kho)</button>
       <button data-role="owner" class="own">Vào thử vai Chủ quán: <span class="shopn">Nguyên Lãng</span> (Toàn quyền)</button>
+      <button data-role="admin">Vào thử vai Quản trị viên (Tài khoản &amp; Sheet)</button>
     </div>
-    <div id="setup" style="text-align:center;margin-top:16px"><button class="outline" id="firstbtn" style="height:44px;font-size:14px;padding:0 18px">Tạo tài khoản chủ quán đầu tiên</button></div>
+    <div id="setup" style="text-align:center;margin-top:16px"><button class="outline" id="firstbtn" style="height:44px;font-size:14px;padding:0 18px">Tạo tài khoản quản trị viên đầu tiên</button></div>
     <div class="hint">Hướng dẫn thao tác nhanh</div>
   </div></div>
 </section>
@@ -241,6 +242,17 @@ main{padding:0 32px 24px}
     </main>
     <div class="bar"><span class="leg">Xanh: an toàn &nbsp;&nbsp;&nbsp; Vàng: ưu tiên dùng &nbsp;&nbsp;&nbsp; Đỏ: ngừng sử dụng</span>
       <button class="btn" id="canc" hidden>Hủy sửa</button><button class="btn o" id="lock">Sửa số liệu kho · Khóa quyền</button><button class="btn d" id="scan">Quét nhập nguyên liệu</button></div>
+  </div>
+
+  <div id="v-admin" hidden>
+    <div class="title"><div><h1>Quản trị hệ thống</h1><p>Tài khoản · Tên quán · Cấu hình Gemini AI · Liên kết Google Sheet</p></div></div>
+    <main>
+      <div class="stats"><div class="stat dk"><span>CHỦ QUÁN</span><b id="ad1"></b><small>Tài khoản toàn quyền vận hành</small></div><div class="stat"><span>NHÂN VIÊN</span><b id="ad2"></b><small>Tài khoản quầy và kho</small></div><div class="stat am"><span>GOOGLE SHEET</span><b id="ad3" style="font-size:20px"></b><small id="ad3s"></small></div></div>
+      <div class="two">
+        <div class="card"><h3 style="font-size:21px">Tài khoản, tên quán &amp; Gemini AI</h3><p class="muted" style="margin:0">Tạo lại hoặc đặt lại mật khẩu cho chủ quán, tạo tài khoản nhân viên, đổi tên quán và cấu hình Gemini API Key.</p><button class="btn d" id="adset" style="margin-top:16px">Mở cài đặt &amp; quản lý tài khoản</button></div>
+        <div class="card"><h3 style="font-size:21px">Google Sheet</h3><p class="muted" style="margin:0">Liên kết file Sheet của quán để lưu dữ liệu và lấy lại danh sách tài khoản chủ quán.</p><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px"><button class="btn d" id="adgs">Liên kết Google Sheet</button><button class="btn o" id="adrest">Khôi phục tài khoản từ Sheet</button></div></div>
+      </div>
+    </main>
   </div>
 
   <div id="v-shift" hidden>
@@ -333,22 +345,22 @@ function goT(id){const c=tb(curT);if(c)c.order=order;curT=id;order=tb(id).order;
 $('#eye').onclick=()=>{const p=$('#p'),h=p.type==='password';p.type=h?'text':'password';$('#eye').textContent=h?'Ẩn':'Hiện'};
 function enter(role){
   $('#login').hidden=true;$('#app').hidden=false;
-  $('#who').textContent=(role==='owner'?'Chủ quán · ':'Nhân viên · ')+CUR.name;
+  $('#who').textContent=({owner:'Chủ quán',staff:'Nhân viên',admin:'Quản trị viên'})[role]+' · '+CUR.name;$('#tabs').hidden=role==='admin';
   const sh=$('#s').value.match(/Ca \S+/)[0];
   ROLE=role;SH=sh;editing=false;tOpen=false;$('#newdish').hidden=role!=='owner';
-  $('#gsbtn').hidden=role!=='owner';$('#setbtn').hidden=role!=='owner';drawGs();view('pos');drawOrder();drawOpts();scan('first');drawRep();tick();scrollTo(0,0);
+  $('#gsbtn').hidden=role==='staff';$('#setbtn').hidden=role==='staff';drawGs();view(role==='admin'?'admin':'pos');drawOrder();drawOpts();scan('first');drawRep();tick();scrollTo(0,0);
 }
 $('#go').onclick=async()=>{
   if(Date.now()<LOCK)return toast('Đăng nhập sai nhiều lần · thử lại sau '+Math.ceil((LOCK-Date.now())/1000)+' giây');
-  if(!ACC.length)return toast('Chưa có tài khoản nào · hãy tạo tài khoản chủ quán trước');
+  if(!ACC.length)return toast('Chưa có tài khoản nào · hãy tạo tài khoản quản trị viên trước');
   const u=$('#u').value.trim().toLowerCase(),p=$('#p').value;
   if(!u||!p){(u?$('#p'):$('#u')).focus();return toast('Vui lòng nhập tên đăng nhập và mật khẩu')}
   const a=ACC.find(x=>x.user===u);
   if(!a||a.h!==await hashPw(p,a.s)){if(++FAIL>=5){LOCK=Date.now()+30000;FAIL=0}return toast('Sai tên đăng nhập hoặc mật khẩu')}
   FAIL=0;CUR=a;enter(a.role)};
-$$('.demo button').forEach(b=>b.onclick=()=>{CUR={user:'demo',name:b.dataset.role==='owner'?SHOP.name:'Thư',role:b.dataset.role};enter(b.dataset.role)});
+$$('.demo button').forEach(b=>b.onclick=()=>{const r=b.dataset.role;CUR={user:'demo',name:r==='owner'?SHOP.name:r==='admin'?'Quản trị viên':'Thư',role:r};enter(r)});
 $$('#login input').forEach(i=>i.addEventListener('keydown',e=>e.key==='Enter'&&$('#go').click()));
-function view(v){$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='shift'?'pos':v)));['pos','kho','bao','shift'].forEach(k=>$('#v-'+k).hidden=k!==v);if(v==='shift')drawShift();if(v==='bao')drawRep()}
+function view(v){$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='shift'?'pos':v)));['pos','kho','bao','shift','admin'].forEach(k=>$('#v-'+k).hidden=k!==v);if(v==='shift')drawShift();if(v==='bao')drawRep();if(v==='admin')drawAdmin()}
 $$('#tabs button').forEach(b=>b.onclick=()=>view(b.dataset.v));
 
 /* ===== Bán hàng ===== */
@@ -569,8 +581,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();sc
 $('#sim').onclick=()=>{SIM++;tick();scan('tick');toast('Demo: đã tua sang ngày '+dstr())};
 $('#simr').onclick=()=>{SIM=0;tick();scan('quiet');toast('Đã quay về ngày thực '+dstr())};
 
-/* ===== tài khoản + tên quán ===== */
-let NOTES={},ORDERS=[],SHEET=null,DIRTY=new Set(),FT=null,FLYING=null;
+/* ===== trạng thái lưu trữ + tài khoản + tên quán + Gemini ===== */
+let NOTES={},ORDERS=[],SHEET=null,DIRTY=new Set(),FT=null,FLYING=null,MCPNS=null;
 let GEM_KEY='',GEM_MODEL='gemini-4-hydrogen';
 const GEM_MODELS=[
   {id:'gemini-4-hydrogen',name:'Gemini 4 Hydrogen (Nhanh, mặc định)'},
@@ -580,7 +592,7 @@ const GEM_MODELS=[
 let ACC=[],SHOP={name:'Nguyên Lãng',tag:'Cà phê & những ngày xanh'},CUR=null,FAIL=0,LOCK=0;
 try{
   const a=JSON.parse(localStorage.getItem('nl_acc')||'[]');
-  if(Array.isArray(a))ACC=a.filter(x=>x&&x.user&&x.h&&x.s&&(x.role==='owner'||x.role==='staff'));
+  if(Array.isArray(a))ACC=a.filter(x=>x&&x.user&&x.h&&x.s&&(x.role==='owner'||x.role==='staff'||x.role==='admin'));
   const sh=JSON.parse(localStorage.getItem('nl_shop')||'null');
   if(sh&&sh.name)SHOP={name:String(sh.name).slice(0,40),tag:String(sh.tag||'').slice(0,60)};
   const gk=localStorage.getItem('nl_gem_key')||'';if(gk)GEM_KEY=gk;
@@ -592,39 +604,70 @@ const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(
 async function hashPw(p,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of s+':'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
 const rnd=()=>{try{return [...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Math.random().toString(36).slice(2)}};
 function applyShop(){const n=SHOP.name;document.title=n+' · Quản lý kho quán cà phê';$$('.shopn').forEach(e=>e.textContent=n);$$('.shopu').forEach(e=>e.textContent=n.toUpperCase());$('#shoptag').textContent=SHOP.tag.toUpperCase()}
-function drawLogin(){const has=ACC.some(a=>a.role==='owner');$('#setup').hidden=has;$('.demo').hidden=has}
+function drawLogin(){$('#setup').hidden=ACC.some(a=>a.role==='admin');$('.demo').hidden=ACC.length>0}
 function chkAcc(n,u,p,p2){if(!n)return 'Vui lòng nhập họ tên';if(!/^[a-z0-9._-]{3,30}$/.test(u))return 'Tên đăng nhập gồm 3 đến 30 ký tự: chữ thường không dấu, số, dấu . _ -';if(ACC.some(a=>a.user===u))return 'Tên đăng nhập đã tồn tại';if(p.length<6)return 'Mật khẩu cần ít nhất 6 ký tự';if(p!==p2)return 'Hai mật khẩu không khớp';return ''}
 async function mkAcc(n,u,p,r){const s=rnd();ACC.push({user:u,name:n.slice(0,40),role:r,s,h:await hashPw(p,s)});saveAcc()}
-$('#firstbtn').onclick=()=>openM(`<h3>Tạo tài khoản chủ quán</h3><label for="fs">Tên quán</label><input id="fs" maxlength="40" value="${esc(SHOP.name)}"><label for="fn">Họ tên chủ quán</label><input id="fn" maxlength="40"><label for="fu">Tên đăng nhập</label><input id="fu" maxlength="30" autocomplete="username"><small>Chữ thường không dấu, số, dấu . _ - (3 đến 30 ký tự)</small><label for="fp">Mật khẩu (ít nhất 6 ký tự)</label><input id="fp" type="password" autocomplete="new-password"><label for="fp2">Nhập lại mật khẩu</label><input id="fp2" type="password" autocomplete="new-password"><div class="acts"><button class="btn" id="mc">Hủy</button><button class="btn d" id="fsave">Tạo và đăng nhập</button></div>`);
+$('#firstbtn').onclick=()=>{const hasOwner=ACC.some(a=>a.role==='owner');
+  openM(`<h3>Tạo tài khoản quản trị viên</h3><p class="muted">Quản trị viên liên kết Google Sheet và tạo lại tài khoản cho chủ quán. Quản trị viên không bán hàng hay sửa kho.</p>${hasOwner?'':`<label for="fs">Tên quán</label><input id="fs" maxlength="40" value="${esc(SHOP.name)}">`}<label for="fn">Họ tên quản trị viên</label><input id="fn" maxlength="40"><label for="fu">Tên đăng nhập</label><input id="fu" maxlength="30" autocomplete="username"><small>Chữ thường không dấu, số, dấu . _ - (3 đến 30 ký tự)</small><label for="fp">Mật khẩu (ít nhất 6 ký tự)</label><input id="fp" type="password" autocomplete="new-password"><label for="fp2">Nhập lại mật khẩu</label><input id="fp2" type="password" autocomplete="new-password">${hasOwner?'<label for="fou">Xác nhận bằng tài khoản chủ quán hiện có</label><input id="fou" placeholder="Tên đăng nhập chủ quán" autocomplete="off"><input id="fop" type="password" placeholder="Mật khẩu chủ quán" style="margin-top:8px" autocomplete="off">':''}<div class="acts"><button class="btn" id="mc">Hủy</button><button class="btn d" id="fsave">Tạo và đăng nhập</button></div>`)};
+const tmpPw=()=>{const al='abcdefghjkmnpqrstuvwxyz23456789';try{return [...crypto.getRandomValues(new Uint8Array(10))].map(x=>al[x%al.length]).join('')}catch(e){return Array.from({length:10},()=>al[Math.floor(Math.random()*al.length)]).join('')}};
+const ROLEN={owner:'Chủ quán',staff:'Nhân viên',admin:'Quản trị viên'},canMan=a=>ROLE==='admin'||(ROLE==='owner'&&a.role==='staff');
 function openSettings(){
-  if(ROLE!=='owner')return toast('Chỉ Chủ quán mới vào được Cài đặt quán');
+  if(ROLE==='staff'||!CUR)return toast('Chỉ Chủ quán hoặc Quản trị viên mới vào được Cài đặt quán');
+  if(CUR.user==='demo')return toast('Đang ở chế độ thử · hãy tạo tài khoản quản trị viên trước');
+  const adm=ROLE==='admin';
   openM(`<h3>Cài đặt quán</h3><label for="sn">Tên quán</label><input id="sn" maxlength="40" value="${esc(SHOP.name)}"><label for="stg">Khẩu hiệu (hiện dưới tên quán ở thanh trên)</label><input id="stg" maxlength="60" value="${esc(SHOP.tag)}"><div class="acts" style="margin-top:12px"><button class="btn d" id="shsave">Lưu tên quán</button></div>
   <h3 style="margin-top:24px">Cấu hình Gemini AI (Thế hệ 4 mới nhất)</h3>
   <label for="gkey">Gemini API Key (Google AI Studio)</label><input id="gkey" type="password" placeholder="AIzaSy..." value="${esc(GEM_KEY)}">
   <label for="gmod">Mô hình Gemini</label><select id="gmod">${GEM_MODELS.map(m=>`<option value="${m.id}"${GEM_MODEL===m.id?' selected':''}>${m.name}</option>`).join('')}</select>
   <small>Sử dụng các mô hình Gemini 4 hiện hành (4 Hydrogen, 4 Hydrogen Thinking, 4 Carbon).</small>
   <div class="acts" style="margin-top:12px"><button class="btn d" id="gemsave">Lưu cấu hình Gemini</button></div>
-  <h3 style="margin-top:24px">Tài khoản</h3><div id="acl"></div>
-  <label style="margin-top:16px">Tạo tài khoản mới</label><div class="nw" style="padding-top:2px"><div><label for="an">Họ tên</label><input id="an" maxlength="40"></div><div><label for="au">Tên đăng nhập</label><input id="au" maxlength="30" autocomplete="off"></div><div><label for="ap">Mật khẩu</label><input id="ap" type="password" autocomplete="new-password"></div><div><label for="ap2">Nhập lại mật khẩu</label><input id="ap2" type="password" autocomplete="new-password"></div><div><label for="ar">Vai trò</label><select id="ar"><option value="staff">Nhân viên</option><option value="owner">Chủ quán (toàn quyền)</option></select></div></div>
+  <h3 style="margin-top:24px">${adm?'Tất cả tài khoản':'Tài khoản nhân viên'}</h3><div id="acnote" class="okb" hidden style="text-align:left;word-break:break-all"></div><div id="acl"></div>
+  <label style="margin-top:16px">Tạo tài khoản mới</label><div class="nw" style="padding-top:2px"><div><label for="an">Họ tên</label><input id="an" maxlength="40"></div><div><label for="au">Tên đăng nhập</label><input id="au" maxlength="30" autocomplete="off"></div><div><label for="ap">Mật khẩu</label><input id="ap" type="password" autocomplete="new-password"></div><div><label for="ap2">Nhập lại mật khẩu</label><input id="ap2" type="password" autocomplete="new-password"></div><div><label for="ar">Vai trò</label><select id="ar">${adm?'<option value="owner">Chủ quán (toàn quyền)</option><option value="staff">Nhân viên</option><option value="admin">Quản trị viên</option>':'<option value="staff">Nhân viên</option>'}</select></div></div>
   <div class="acts"><button class="btn" id="mc">Đóng</button><button class="btn d" id="acadd">Tạo tài khoản</button></div>`);drawAcc()}
-function drawAcc(){const el=$('#acl');if(!el)return;el.innerHTML=ACC.length?ACC.map(a=>`<div class="cl"><span><b>${esc(a.name)}</b> <small>@${esc(a.user)} · ${a.role==='owner'?'Chủ quán':'Nhân viên'}</small></span>${CUR&&a.user===CUR.user?'<small>Đang đăng nhập</small>':`<button class="x" data-acdel="${esc(a.user)}">Xóa</button>`}</div>`).join(''):'<div class="muted">Chưa có tài khoản nào.</div>'}
+function drawAcc(){const el=$('#acl');
+  if(el){const adm=ROLE==='admin',L=ACC.filter(a=>adm||a.role==='staff');
+    el.innerHTML=L.length?L.map(a=>`<div class="cl"><span><b>${esc(a.name)}</b> <small>@${esc(a.user)} · ${ROLEN[a.role]}</small></span><span>${CUR&&a.user===CUR.user?'<small>Đang đăng nhập</small>':`<button class="x" data-acpw="${esc(a.user)}">Đặt lại MK</button><button class="x" data-acdel="${esc(a.user)}">Xóa</button>`}</span></div>`).join(''):'<div class="muted">Chưa có tài khoản nào.</div>'}
+  if(!$('#v-admin').hidden)drawAdmin()}
+function drawAdmin(){const c=r=>ACC.filter(a=>a.role===r).length;
+  $('#ad1').textContent=c('owner');$('#ad2').textContent=c('staff');$('#ad3').textContent=SHEET?SHEET.title:'Chưa liên kết';
+  $('#ad3s').textContent=SHEET?(SHEET.ready?'Đang đồng bộ':'Chưa đồng bộ · hãy khôi phục hoặc ghi đè'):'Bấm Liên kết Google Sheet để bắt đầu';
+  $('#adgs').textContent=SHEET?'Quản lý liên kết Sheet':'Liên kết Google Sheet'}
+let RC=[];
+async function prepRestoreAcc(){
+  if(!SHEET)return toast('Hãy liên kết Google Sheet trước');
+  try{const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'TaiKhoan!A2:C200'}),rows=vals(r.payload);
+    if(!rows)throw new Error('Không đọc được tab TaiKhoan trong file Sheet');
+    RC=[];const seen=new Set();
+    for(const x of rows){const u=String(x[0]||'').trim().toLowerCase(),role=String(x[2]||'').trim();
+      if(!/^[a-z0-9._-]{3,30}$/.test(u)||(role!=='owner'&&role!=='staff')||ACC.some(a=>a.user===u)||seen.has(u))continue;
+      seen.add(u);RC.push({user:u,name:clean(String(x[1]||u)).slice(0,40),role})}
+    if(!RC.length)return toast('Không có tài khoản nào cần khôi phục · mọi tài khoản trong Sheet đã có trên máy này');
+    openM(`<h3>Khôi phục ${RC.length} tài khoản từ Sheet</h3><p class="muted">Danh sách do file Sheet cung cấp. Hãy kiểm tra kỹ, mỗi tài khoản sẽ nhận một mật khẩu tạm hiện một lần.</p>${RC.map(a=>`<div class="cl"><span><b>${esc(a.name)}</b> <small>@${esc(a.user)}</small></span><span>${ROLEN[a.role]}</span></div>`).join('')}<div class="acts"><button class="btn" id="mc">Hủy</button><button class="btn d" id="acrun">Khôi phục và tạo mật khẩu tạm</button></div>`)
+  }catch(e){toast(gsErr(e))}}
+$('#adset').onclick=openSettings;$('#adgs').onclick=openSheet;$('#adrest').onclick=prepRestoreAcc;
 $('#setbtn').onclick=openSettings;
 MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='fsave'){const s=$('#fs').value.trim(),n=$('#fn').value.trim(),u=$('#fu').value.trim().toLowerCase(),p=$('#fp').value,p2=$('#fp2').value;
-    if(!s)return toast('Vui lòng nhập tên quán');const er=chkAcc(n,u,p,p2);if(er)return toast(er);
-    SHOP.name=s.slice(0,40);saveShop();applyShop();await mkAcc(n,u,p,'owner');CUR=ACC.find(a=>a.user===u);closeM();drawLogin();toast('Đã tạo tài khoản chủ quán · chào '+n);enter('owner')}
-  else if(b.id==='shsave'&&ROLE==='owner'){const n=$('#sn').value.trim();if(!n)return toast('Tên quán không được để trống');SHOP={name:n.slice(0,40),tag:$('#stg').value.trim().slice(0,60)};saveShop();applyShop();touch();toast('Đã đổi tên quán thành “'+SHOP.name+'”')}
-  else if(b.id==='gemsave'&&ROLE==='owner'){GEM_KEY=$('#gkey').value.trim();GEM_MODEL=$('#gmod').value;try{localStorage.setItem('nl_gem_key',GEM_KEY);localStorage.setItem('nl_gem_model',GEM_MODEL)}catch(_){}toast('Đã lưu cấu hình Gemini ('+GEM_MODEL+')')}
-  else if(b.id==='acadd'&&ROLE==='owner'){const n=$('#an').value.trim(),u=$('#au').value.trim().toLowerCase(),r=$('#ar').value,p=$('#ap').value,er=chkAcc(n,u,p,$('#ap2').value);
-    if(er)return toast(er);if(r==='staff'&&!ACC.some(a=>a.role==='owner'))return toast('Hãy tạo ít nhất một tài khoản chủ quán trước');
-    await mkAcc(n,u,p,r);['#an','#au','#ap','#ap2'].forEach(x=>$(x).value='');drawAcc();toast('Đã tạo tài khoản '+(r==='owner'?'chủ quán ':'nhân viên ')+n)}
-  else if(b.dataset.acdel&&ROLE==='owner'){const u=b.dataset.acdel,a=ACC.find(x=>x.user===u);if(!a)return;
+  if(b.id==='fsave'){const hasOwner=ACC.some(a=>a.role==='owner'),s=hasOwner?SHOP.name:$('#fs').value.trim(),n=$('#fn').value.trim(),u=$('#fu').value.trim().toLowerCase(),p=$('#fp').value,p2=$('#fp2').value;
+    if(!s)return toast('Vui lòng nhập tên quán');
+    if(hasOwner){const ow=ACC.find(a=>a.role==='owner'&&a.user===$('#fou').value.trim().toLowerCase());if(!ow||ow.h!==await hashPw($('#fop').value,ow.s))return toast('Tài khoản chủ quán xác nhận không đúng')}
+    const er=chkAcc(n,u,p,p2);if(er)return toast(er);
+    if(!hasOwner){SHOP.name=s.slice(0,40);saveShop();applyShop()}
+    await mkAcc(n,u,p,'admin');CUR=ACC.find(a=>a.user===u);closeM();drawLogin();toast('Đã tạo tài khoản quản trị viên · chào '+n);enter('admin')}
+  else if(b.id==='shsave'&&ROLE!=='staff'){const n=$('#sn').value.trim();if(!n)return toast('Tên quán không được để trống');SHOP={name:n.slice(0,40),tag:$('#stg').value.trim().slice(0,60)};saveShop();applyShop();touch();toast('Đã đổi tên quán thành “'+SHOP.name+'”')}
+  else if(b.id==='gemsave'&&ROLE!=='staff'){GEM_KEY=$('#gkey').value.trim();GEM_MODEL=$('#gmod').value;try{localStorage.setItem('nl_gem_key',GEM_KEY);localStorage.setItem('nl_gem_model',GEM_MODEL)}catch(_){}toast('Đã lưu cấu hình Gemini ('+GEM_MODEL+')')}
+  else if(b.id==='acadd'&&ROLE!=='staff'){const n=$('#an').value.trim(),u=$('#au').value.trim().toLowerCase(),r=$('#ar').value,p=$('#ap').value,er=chkAcc(n,u,p,$('#ap2').value);
+    if(er)return toast(er);if(ROLE==='owner'&&r!=='staff')return toast('Chủ quán chỉ tạo được tài khoản nhân viên');
+    await mkAcc(n,u,p,r);['#an','#au','#ap','#ap2'].forEach(x=>$(x).value='');drawAcc();touch('TaiKhoan');toast('Đã tạo tài khoản '+ROLEN[r].toLowerCase()+' '+n)}
+  else if(b.dataset.acpw){const a=ACC.find(x=>x.user===b.dataset.acpw);if(!a||!canMan(a))return;const pw=tmpPw(),s=rnd();a.s=s;a.h=await hashPw(pw,s);saveAcc();const nt=$('#acnote');nt.hidden=false;nt.textContent='Mật khẩu tạm của @'+a.user+': '+pw+' · chỉ hiện một lần, hãy gửi cho người dùng'}
+  else if(b.dataset.acdel){const u=b.dataset.acdel,a=ACC.find(x=>x.user===u);if(!a||!canMan(a))return;
     if(CUR&&u===CUR.user)return toast('Không thể xóa tài khoản đang đăng nhập');
-    if(a.role==='owner'&&ACC.filter(x=>x.role==='owner').length<=1)return toast('Phải còn ít nhất một tài khoản chủ quán');
+    if(a.role==='admin'&&ACC.filter(x=>x.role==='admin').length<=1)return toast('Phải còn ít nhất một tài khoản quản trị viên');
     if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Xác nhận xóa';return}
-    ACC=ACC.filter(x=>x.user!==u);saveAcc();drawAcc();toast('Đã xóa tài khoản '+a.name)}});
+    ACC=ACC.filter(x=>x.user!==u);saveAcc();drawAcc();touch('TaiKhoan');toast('Đã xóa tài khoản '+a.name)}
+  else if(b.id==='acrun'&&ROLE==='admin'){const made=[];for(const a of RC){if(ACC.some(x=>x.user===a.user))continue;const pw=tmpPw();await mkAcc(a.name,a.user,pw,a.role);made.push([a,pw])}RC=[];drawAdmin();
+    openM(`<h3>Đã khôi phục ${made.length} tài khoản</h3><p class="muted">Mật khẩu tạm chỉ hiện một lần. Hãy gửi cho từng người.</p>${made.map(([a,pw])=>`<div class="cl"><span><b>${esc(a.name)}</b> <small>@${esc(a.user)} · ${ROLEN[a.role]}</small></span><code style="font-weight:600">${esc(pw)}</code></div>`).join('')}<div class="acts"><button class="btn d" id="mc">Đã lưu lại</button></div>`)}});
 
-/* ghi chú theo yêu cầu khách */
+/* ghi chú theo yêu cầu khách (mỗi bàn một ghi chú, nhân viên và chủ quán đều sửa được) */
 const QN=['Ít ngọt','Không đường','Ít đá','Không đá','Nhiều đá','Mang đi','Thêm ống hút','Khách dị ứng sữa'];
 function showNote(){const n=NOTES[curT]||'';$('#memotxt').textContent=n||'Chưa có ghi chú';$('#memo').textContent=n?'Ghi chú ✓':'Ghi chú';const b=$('#notebox');b.hidden=!n;b.textContent=n?'Ghi chú: '+n:''}
 function openNote(){
@@ -697,7 +740,10 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
     const q=$('#gask').value.trim();if(!q)return toast('Vui lòng nhập câu hỏi');
     const out=$('#gout');out.hidden=false;out.textContent='✦ Gemini đang phân tích dữ liệu quán…';b.disabled=true;
     try{
-      const ans=await askGemini(`Dữ liệu quán cà phê hiện tại (JSON):\n${shopContext()}\n\nYêu cầu của người dùng: ${q}`,'Bạn là trợ lý vận hành quán cà phê thông minh của hệ thống Nguyên Lãng. Trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thực tế, có gạch đầu dòng và số liệu cụ thể từ dữ liệu được cung cấp.');
+      const ans=await askGemini(`Dữ liệu quán cà phê hiện tại (JSON):
+${shopContext()}
+
+Yêu cầu của người dùng: ${q}`,'Bạn là trợ lý vận hành quán cà phê thông minh của hệ thống Nguyên Lãng. Trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thực tế, có gạch đầu dòng và số liệu cụ thể từ dữ liệu được cung cấp.');
       out.textContent=ans;
     }catch(err){out.textContent='⚠ '+err.message}finally{b.disabled=false}
   }
@@ -715,12 +761,12 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
   }
 });
 
-/* ===== Google Sheet của chủ quán (Hỗ trợ Link Google Sheet / Apps Script Web App & Sheets API v4) ===== */
-const TABS=['Kho','ThucDon','Ban','DonHang','BaoCao','DuLieu'];
+/* ===== Google Sheet của quán (Hỗ trợ Claude MCP, Apps Script Web App & Sheets API v4) ===== */
+const TABS=['TaiKhoan','Kho','ThucDon','Ban','DonHang','BaoCao','DuLieu'];
 try{const o=JSON.parse(localStorage.getItem('nl_sheet')||'null');if(o&&(o.id||o.url))SHEET={id:o.id||'',url:o.url||'',token:o.token||'',title:o.title||'Google Sheet',ready:false}}catch(e){}
 const persist=()=>{try{SHEET?localStorage.setItem('nl_sheet',JSON.stringify({id:SHEET.id,url:SHEET.url,token:SHEET.token,title:SHEET.title})):localStorage.removeItem('nl_sheet')}catch(e){}};
 const gsStatus=m=>{$('#gs').textContent=m};
-function drawGs(){$('#gsbtn').textContent=SHEET?'Google Sheet ✓':'Thêm Google Sheet';if(!SHEET)gsStatus('');else if(!SHEET.ready)gsStatus('Sheet: chưa đồng bộ')}
+function drawGs(){$('#gsbtn').textContent=SHEET?'Google Sheet ✓':'Thêm Google Sheet';if(!SHEET)gsStatus('');else if(!SHEET.ready)gsStatus('Sheet: chưa đồng bộ');if(!$('#v-admin').hidden)drawAdmin()}
 
 async function gs(tool,input){
   if(!SHEET)throw new Error('Chưa cấu hình Google Sheet');
@@ -734,34 +780,43 @@ async function gs(tool,input){
     if(data.error)throw new Error(data.error);
     return {payload:data};
   }
-  if(!SHEET.token)throw new Error('Cần nhập Google Apps Script Web App URL hoặc Google OAuth Access Token để ghi trực tiếp vào Google Sheet.');
-  const base=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SHEET.id)}`;
-  const hdr={'Authorization':'Bearer '+SHEET.token,'Content-Type':'application/json'};
-  if(tool==='get_spreadsheet'){
-    const r=await fetch(`${base}?fields=${encodeURIComponent((input.fields||[]).join(','))}`,{headers:hdr});
-    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không đọc được thông tin Google Sheet');return{payload:d};
+  if(SHEET.token){
+    const base=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SHEET.id)}`;
+    const hdr={'Authorization':'Bearer '+SHEET.token,'Content-Type':'application/json'};
+    if(tool==='get_spreadsheet'){
+      const r=await fetch(`${base}?fields=${encodeURIComponent((input.fields||[]).join(','))}`,{headers:hdr});
+      const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không đọc được thông tin Google Sheet');return{payload:d};
+    }
+    if(tool==='update_spreadsheet'){
+      const r=await fetch(`${base}:batchUpdate`,{method:'POST',headers:hdr,body:JSON.stringify({requests:input.requests})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không tạo được tab mới trên Sheet');return{payload:d};
+    }
+    if(tool==='get_values'){
+      const r=await fetch(`${base}/values/${encodeURIComponent(input.range)}`,{headers:hdr});
+      const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không đọc được dữ liệu từ Sheet');return{payload:d};
+    }
+    if(tool==='batch_clear_values'){
+      const r=await fetch(`${base}/values:batchClear`,{method:'POST',headers:hdr,body:JSON.stringify({ranges:input.ranges})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Lỗi xóa vùng dữ liệu cũ');return{payload:d};
+    }
+    if(tool==='update_values'){
+      const r=await fetch(`${base}/values/${encodeURIComponent(input.range)}?valueInputOption=USER_ENTERED`,{method:'PUT',headers:hdr,body:JSON.stringify({range:input.range,values:input.values})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Lỗi ghi dữ liệu lên Sheet');return{payload:d};
+    }
   }
-  if(tool==='update_spreadsheet'){
-    const r=await fetch(`${base}:batchUpdate`,{method:'POST',headers:hdr,body:JSON.stringify({requests:input.requests})});
-    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không tạo được tab mới trên Sheet');return{payload:d};
-  }
-  if(tool==='get_values'){
-    const r=await fetch(`${base}/values/${encodeURIComponent(input.range)}`,{headers:hdr});
-    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không đọc được dữ liệu từ Sheet');return{payload:d};
-  }
-  if(tool==='batch_clear_values'){
-    const r=await fetch(`${base}/values:batchClear`,{method:'POST',headers:hdr,body:JSON.stringify({ranges:input.ranges})});
-    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Lỗi xóa vùng dữ liệu cũ');return{payload:d};
-  }
-  if(tool==='update_values'){
-    const r=await fetch(`${base}/values/${encodeURIComponent(input.range)}?valueInputOption=USER_ENTERED`,{method:'PUT',headers:hdr,body:JSON.stringify({range:input.range,values:input.values})});
-    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Lỗi ghi dữ liệu lên Sheet');return{payload:d};
-  }
+  if(!MCPNS&&window.claude&&claude.use)MCPNS=await claude.use('mcp');
+  if(MCPNS)return MCPNS.callTool('Google Sheets',tool,input,{cache:false});
+  throw new Error('Cần nhập URL Apps Script Web App hoặc Google OAuth Access Token (nếu mở ngoài trình xem Claude MCP).');
 }
-function gsErr(e){return 'Google Sheets: '+((e&&e.message)||'lỗi kết nối, hãy kiểm tra lại liên kết hoặc quyền truy cập')}
+function gsErr(e){const c=e&&e.code;
+  if(c==='needs_reauth'||c==='server_not_connected')return 'Chưa kết nối Google Sheets. Hãy thêm hoặc kết nối lại trong Cài đặt → Kết nối.';
+  if(c==='not_in_manifest'||c==='approval_required')return 'Bạn chưa cho phép trang này dùng Google Sheets.';
+  if(c==='server_unavailable'||c==='upstream_error')return 'Google Sheets chưa phản hồi. Dữ liệu có thể chưa được ghi, hãy bấm Đồng bộ lại.';
+  return 'Google Sheets: '+((e&&e.message)||'lỗi kết nối, hãy kiểm tra lại liên kết hoặc quyền truy cập')}
 const sf=x=>{x=String(x);return /^[=+\-@]/.test(x)?"'"+x:x};
-const HEAD={Kho:['Mã lô','Nguyên liệu','Tồn kho','Đơn vị','HSD','Còn (ngày)','Trạng thái'],ThucDon:['Món','Danh mục','Giá size M (đ)','Công thức (1 ly size M)'],Ban:['Bàn','Số món đang mở','Chi tiết đơn','Ghi chú khách'],DonHang:['Thời gian','Bàn','Mã đơn','Món','Tổng (đ)','Ca','Ghi chú khách'],BaoCao:['Ngày','Gửi lúc','Ca','Người giao','Người nhận','Số đơn','Doanh thu (đ)','Phiếu cần duyệt','Số nguyên liệu chênh lệch','Ghi chú','Trạng thái']};
+const HEAD={TaiKhoan:['Tên đăng nhập','Họ tên','Vai trò'],Kho:['Mã lô','Nguyên liệu','Tồn kho','Đơn vị','HSD','Còn (ngày)','Trạng thái'],ThucDon:['Món','Danh mục','Giá size M (đ)','Công thức (1 ly size M)'],Ban:['Bàn','Số món đang mở','Chi tiết đơn','Ghi chú khách'],DonHang:['Thời gian','Bàn','Mã đơn','Món','Tổng (đ)','Ca','Ghi chú khách'],BaoCao:['Ngày','Gửi lúc','Ca','Người giao','Người nhận','Số đơn','Doanh thu (đ)','Phiếu cần duyệt','Số nguyên liệu chênh lệch','Ghi chú','Trạng thái']};
 const ROWS={
+ TaiKhoan:()=>ACC.map(a=>[sf(a.user),sf(a.name),a.role]),
  Kho:()=>LOTS.map(l=>{const g=GRP[l.g];return[sf(l.code),sf(g.n),l.v/g.eu[1],g.eu[0],fmtD(l.d),dleft(l.d),lstat(l)[1]]}),
  ThucDon:()=>MENU.map(m=>[sf(m.n),CATS[m.c][1],m.p,Object.entries(m.r).map(([g,a])=>GRP[g].n+' '+a+' '+GRP[g].u).join('; ')]),
  Ban:()=>TBL.map(t=>{const o=ordOf(t);return[t.id,o.reduce((n,x)=>n+x.q,0),sf(o.map(x=>x.n+' ×'+x.q).join('; ')),sf(NOTES[t.id]||'')]}),
@@ -771,7 +826,7 @@ const stateObj=()=>({v:1,MENU,GRP,LOTS,TBL:TBL.map(t=>({id:t.id,order:t.id===cur
 function blobRows(){const j=JSON.stringify(stateObj()),r=[['JSON']];for(let i=0;i<j.length;i+=45000)r.push([j.slice(i,i+45000)]);return r}
 async function writeTab(t){
   const rows=t==='DuLieu'?blobRows():[HEAD[t],...ROWS[t]()];
-  await gs('batch_clear_values',{spreadsheetId:SHEET.id,ranges:[t+'!A:Z']});
+  try{await gs('batch_clear_values',{spreadsheetId:SHEET.id,ranges:[t+'!A:Z']})}catch(e){await gs('update_spreadsheet',{spreadsheetId:SHEET.id,requests:[{addSheet:{properties:{title:t}}}]})}
   await gs('update_values',{spreadsheetId:SHEET.id,range:t+'!A1',values:rows})}
 function touch(...t){if(!SHEET)return;if(!SHEET.ready){gsStatus('Sheet: chưa đồng bộ');return}t.forEach(x=>DIRTY.add(x));DIRTY.add('DuLieu');clearTimeout(FT);FT=setTimeout(flush,1200);gsStatus('Sheet: chờ lưu…')}
 function flush(){
@@ -794,7 +849,7 @@ async function restore(){
   gsStatus('Sheet: đang đọc…');
   try{const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'DuLieu!A1:A400'}),rows=vals(r.payload);
     if(!rows||rows.length<2)throw new Error('Không đọc được dữ liệu trong tab DuLieu');
-    applyState(JSON.parse(rows.slice(1).map(x=>x[0]||'').join('')));SHEET.ready=true;persist();toast('Đã khôi phục dữ liệu từ Google Sheet');await syncAllNow()
+    applyState(JSON.parse(rows.slice(1).map(x=>x[0]||'').join('')));SHEET.ready=true;persist();drawGs();toast('Đã khôi phục dữ liệu từ Google Sheet');await syncAllNow()
   }catch(e){gsStatus('Sheet: lỗi đọc');toast(gsErr(e))}}
 
 const APPS_SCRIPT_CODE=`function doPost(e){
@@ -827,13 +882,12 @@ const APPS_SCRIPT_CODE=`function doPost(e){
 function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);}`;
 
 async function linkSheet(rawUrl,rawWebApp,rawToken){
-  if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được thêm file Google Sheet');
+  if(ROLE==='staff')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được liên kết file Google Sheet');
   rawUrl=String(rawUrl||'').trim();
   rawWebApp=String(rawWebApp||'').trim();
   rawToken=String(rawToken||'').trim();
   const m=rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/),id=m?m[1]:/^[a-zA-Z0-9_-]{20,}$/.test(rawUrl)?rawUrl:'';
   if(!id&&!rawWebApp)return toast('Vui lòng dán Link Google Sheet hoặc URL Web App Apps Script');
-  if(id&&!rawWebApp&&!rawToken)return toast('Khi dùng Link Google Sheet trực tiếp, vui lòng nhập thêm Access Token hoặc dán URL Apps Script Web App');
   SHEET={id,url:rawWebApp,token:rawToken,title:'Google Sheet',ready:false};
   toast('Đang kết nối Google Sheet…');
   try{
@@ -848,23 +902,23 @@ async function linkSheet(rawUrl,rawWebApp,rawToken){
   }catch(e){SHEET=null;persist();drawGs();toast(gsErr(e))}}
 
 function openSheet(){
-  if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được thêm file Google Sheet');
+  if(ROLE==='staff')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được liên kết file Google Sheet');
   const s=SHEET;
   openM('<h3>Google Sheet của quán</h3>'+(s?`<p>Đang liên kết: <b>${esc(s.title)}</b>${s.id?` · <a href="https://docs.google.com/spreadsheets/d/${esc(s.id)}" target="_blank" rel="noopener" style="color:var(--gt)">Mở file Google Sheet</a>`:''}</p><p class="muted" style="margin-top:8px">${s.ready?'Mỗi lần lưu hoặc xóa trong trang đều tự động đồng bộ lên Google Sheet.':'Trang vừa được mở lại nên chưa đồng bộ. Hãy khôi phục dữ liệu từ Sheet, hoặc ghi đè Sheet bằng dữ liệu đang có trong trang.'}</p>`+(s.ready?'<div class="acts"><button class="btn" id="gsunlink">Ngắt liên kết</button><button class="btn d" id="gsresync">Đồng bộ lại ngay</button></div>':'<div class="acts"><button class="btn o" id="gsrest">Khôi phục từ Sheet</button><button class="btn d" id="gsover">Ghi đè bằng dữ liệu hiện tại</button></div>'):
-  `<p class="muted">Kết nối file Google Sheet của quán để tự động sao lưu các tab <b>Kho, ThucDon, Ban, DonHang, BaoCao, DuLieu</b>.</p>
+  `<p class="muted">Kết nối file Google Sheet của quán để tự động sao lưu các tab <b>TaiKhoan, Kho, ThucDon, Ban, DonHang, BaoCao, DuLieu</b>.</p>
   <label for="gsurl">1. Link hoặc ID file Google Sheet</label>
   <input id="gsurl" placeholder="https://docs.google.com/spreadsheets/d/...">
   <label for="gswapp">2. URL Google Apps Script Web App (Khuyên dùng · không cần Token)</label>
   <input id="gswapp" placeholder="https://script.google.com/macros/s/.../exec">
-  <div style="margin-top:6px"><button type="button" id="togglecode" style="color:var(--gt);font-weight:600;font-size:12px;text-decoration:underline">Xem & sao chép mã Apps Script dán vào Google Sheet</button></div>
+  <div style="margin-top:6px"><button type="button" id="togglecode" style="color:var(--gt);font-weight:600;font-size:12px;text-decoration:underline">Xem &amp; sao chép mã Apps Script dán vào Google Sheet</button></div>
   <div id="codewrap" hidden><div class="codebox" id="ascode"></div><button type="button" class="btn g" id="copycode" style="height:34px;font-size:12px;padding:0 12px;margin-top:6px">Sao chép mã Apps Script</button></div>
-  <label for="gstok">Hoặc Google OAuth Access Token (nếu dùng trực tiếp API v4 không qua Apps Script)</label>
+  <label for="gstok">Hoặc Google OAuth Access Token (nếu dùng trực tiếp API v4 hoặc để trống nếu dùng trong Claude MCP)</label>
   <input id="gstok" type="password" placeholder="ya29.a0...">
   <div class="acts"><button class="btn" id="mc">Đóng</button><button class="btn d" id="gslink">Liên kết Google Sheet</button></div>`));
   if($('#ascode'))$('#ascode').textContent=APPS_SCRIPT_CODE;
 }
 $('#gsbtn').onclick=openSheet;
-MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||ROLE!=='owner')return;
+MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||ROLE==='staff')return;
   if(b.id==='togglecode'){$('#codewrap').hidden=!$('#codewrap').hidden}
   else if(b.id==='copycode'){try{await navigator.clipboard.writeText(APPS_SCRIPT_CODE);toast('Đã sao chép mã Apps Script')}catch(_){toast('Không thể tự sao chép, hãy bôi đen và Ctrl+C')}}
   else if(b.id==='gslink')linkSheet($('#gsurl').value,$('#gswapp').value,$('#gstok').value);
@@ -876,8 +930,4 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||
 drawCats();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');tick();applyShop();drawLogin();
 </script>
 </body>
-</html>'''
-
-with open("Quan_ly_kho_quan_ca_phe_gemini4.html", "w", encoding="utf-8") as f:
-    f.write(html_code)
-print("Saved successfully")
+</html>
