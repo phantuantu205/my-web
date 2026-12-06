@@ -261,7 +261,7 @@ main{padding:0 32px 24px}
       <div class="two" style="margin-top:24px"><div class="card"><h3 style="font-size:20px">Lịch hết hạn sắp tới</h3><div id="cal"></div></div><div class="card"><h3 style="font-size:20px">Nhật ký cảnh báo tự động</h3><div id="alog"></div></div></div>
     </main>
     <div class="bar"><span class="leg">Xanh: an toàn &nbsp;&nbsp;&nbsp; Vàng: ưu tiên dùng &nbsp;&nbsp;&nbsp; Đỏ: ngừng sử dụng</span>
-      <button class="btn" id="canc" hidden>Hủy sửa</button><button class="btn o" id="lock">Sửa số liệu kho · Khóa quyền</button><button class="btn d" id="scan">Quét nhập nguyên liệu</button></div>
+      <button class="btn" id="canc" hidden>Hủy sửa</button><button class="btn o" id="lock">Sửa số liệu kho · Khóa quyền</button><button class="btn g" id="newmat" hidden>+ Thêm nguyên liệu mới</button><button class="btn d" id="scan">Quét nhập nguyên liệu</button></div>
   </div>
 
   <div id="v-admin" hidden>
@@ -387,6 +387,7 @@ function enter(role){
   const isOwner=role==='owner',isStaff=role==='staff',isAdmin=role==='admin';
   $('#ownerMenuActs').hidden=!isOwner;
   $('#newcat').hidden=!isOwner;
+  $('#newmat').hidden=isStaff;
   $('#gsbtn').hidden=isStaff;
   $('#setbtn').hidden=isStaff;
   $('#gembtn').hidden=isStaff;
@@ -545,6 +546,26 @@ function renderPayBody(tot){
     </div>`;
   }
   if(m==='bank'){
+    const canEditBank=ROLE==='owner'||ROLE==='admin';
+    if(!canEditBank){
+      const hasBank=SHOP.bankQr||SHOP.bankName||SHOP.bankOwner||SHOP.bankAcc;
+      return `<div class="qr-card">
+        <div>
+          <div class="qr-preview" id="qrPrevBox">${SHOP.bankQr?`<img src="${SHOP.bankQr}" alt="Mã QR ngân hàng">`:'<span>Chưa có mã QR<br>Liên hệ Chủ quán / Quản trị viên để thiết lập</span>'}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.3px">THÔNG TIN CHUYỂN KHOẢN CỦA QUÁN</div>
+          ${hasBank?`
+            <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:13px">
+              <div><span class="muted">Ngân hàng:</span> <b>${esc(SHOP.bankName||'Chưa cập nhật')}</b></div>
+              <div><span class="muted">Chủ tài khoản:</span> <b>${esc(SHOP.bankOwner||'Chưa cập nhật')}</b></div>
+              <div><span class="muted">Số tài khoản:</span> <b style="font-size:15px;color:var(--gt)">${esc(SHOP.bankAcc||'Chưa cập nhật')}</b></div>
+            </div>
+          `:'<p class="muted" style="margin-top:8px">Chủ quán hoặc Quản trị viên chưa cài đặt thông tin tài khoản ngân hàng.</p>'}
+          <small style="display:block;margin-top:10px;color:var(--mut)">🔒 Chỉ Chủ quán và Quản trị viên mới có quyền thêm hoặc sửa mã QR và thông tin tài khoản.</small>
+        </div>
+      </div>`;
+    }
     return `<div class="qr-card">
       <div>
         <div class="qr-preview" id="qrPrevBox">${SHOP.bankQr?`<img src="${SHOP.bankQr}" alt="Mã QR ngân hàng">`:'<span>Chưa có ảnh QR<br>Bấm nút bên dưới để tải ảnh lên</span>'}</div>
@@ -636,7 +657,8 @@ MB.addEventListener('click',e=>{
     return;
   }
   if(e.target.id==='qrClear'){
-    SHOP.bankQr='';saveShop();
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được xóa mã QR');
+    SHOP.bankQr='';saveShop();touch();
     const tot=order.reduce((s,x)=>s+x.p*x.q,0);
     $('#pmBody').innerHTML=renderPayBody(tot);
     toast('Đã xóa ảnh mã QR');
@@ -656,12 +678,13 @@ MB.addEventListener('input',e=>{
       res.innerHTML=`<span>${PAY_STATE.cashGiven>0?(diff>=0?'Tiền thừa trả lại khách:':'Khách còn đưa thiếu:'):'Nhập tiền khách đưa để tính tiền thừa'}</span>
       <b style="color:${PAY_STATE.cashGiven===0?'var(--mut)':diff>=0?'var(--gt)':'var(--pinkT)'}">${PAY_STATE.cashGiven>0?money(Math.abs(diff)):'0 đ'}</b>`;
     }
-  }else if(e.target.id==='bkName'){SHOP.bankName=e.target.value.slice(0,60);saveShop()}
-  else if(e.target.id==='bkOwner'){SHOP.bankOwner=e.target.value.slice(0,60);saveShop()}
-  else if(e.target.id==='bkAcc'){SHOP.bankAcc=e.target.value.slice(0,40);saveShop()}
+  }else if(e.target.id==='bkName'){if(ROLE!=='owner'&&ROLE!=='admin')return;SHOP.bankName=e.target.value.slice(0,60);saveShop();touch()}
+  else if(e.target.id==='bkOwner'){if(ROLE!=='owner'&&ROLE!=='admin')return;SHOP.bankOwner=e.target.value.slice(0,60);saveShop();touch()}
+  else if(e.target.id==='bkAcc'){if(ROLE!=='owner'&&ROLE!=='admin')return;SHOP.bankAcc=e.target.value.slice(0,40);saveShop();touch()}
 });
 MB.addEventListener('change',e=>{
   if(e.target.id==='qrFile'&&e.target.files&&e.target.files[0]){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được tải ảnh mã QR');
     const file=e.target.files[0];
     if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
     const reader=new FileReader();
@@ -671,6 +694,18 @@ MB.addEventListener('change',e=>{
       const tot=order.reduce((s,x)=>s+x.p*x.q,0);
       $('#pmBody').innerHTML=renderPayBody(tot);
       toast('Đã tải lên ảnh mã QR ngân hàng');
+    };
+    reader.readAsDataURL(file);
+  }else if(e.target.id==='setQrFile'&&e.target.files&&e.target.files[0]){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được tải ảnh mã QR');
+    const file=e.target.files[0];
+    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      SHOP={...SHOP,bankQr:String(ev.target.result||'')};
+      saveShop();touch();
+      openSettings();
+      toast('Đã cập nhật ảnh mã QR ngân hàng');
     };
     reader.readAsDataURL(file);
   }
@@ -738,17 +773,96 @@ function saveDish(){
   const m={n,c,p,r:rec};MENU.push(m);cat=c;cfg.name=n;closeM();drawCats();drawOpts();scan('quiet');touch('ThucDon','Kho');
   const bl=blocked(m);toast(bl.length?`Đã thêm món ${n} · đang khóa vì ${bl.map(g=>GRP[g].n).join(', ')} báo đỏ`:`Đã thêm món ${n} · không còn báo đỏ, có thể bán ngay`)}
 
+/* thêm nguyên liệu mới vào danh mục kho (Chủ quán & Quản trị viên) */
+function openNewMatModal(preselectAfterImport=false){
+  if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được thêm nguyên liệu mới');
+  const nextCode='NL'+String(GN+1).padStart(2,'0');
+  openM(`<h3>Thêm nguyên liệu mới</h3>
+  <p class="muted">Tạo nguyên liệu mới vào danh mục kho của quán và nhập lô đầu tiên.</p>
+  <label for="nmCode">Mã nguyên liệu</label>
+  <input id="nmCode" maxlength="12" value="${nextCode}">
+  <label for="nmName">Tên nguyên liệu mới</label>
+  <input id="nmName" maxlength="50" placeholder="Ví dụ: Bột Matcha Uji, Siro đường đen, Kem phô mai…">
+  <label for="nmUnit">Đơn vị đo định lượng pha chế</label>
+  <select id="nmUnit">
+    <option value="g">gram (g) · nhập kho theo kg (1 kg = 1.000 g)</option>
+    <option value="ml">mililít (ml) · nhập kho theo lít (1 lít = 1.000 ml)</option>
+    <option value="box">mililít (ml) · nhập kho theo hộp 1.000 ml</option>
+    <option value="cái">cái · nhập kho theo cái</option>
+  </select>
+  <label for="nmQty">Số lượng nhập kho ban đầu (<span id="nmEuLabel">kg</span>)</label>
+  <input id="nmQty" type="number" min="0" step="any" value="1">
+  <label for="nmCost">Đơn giá nhập / 1 <span id="nmEuCostLabel">kg</span> (đ)</label>
+  <input id="nmCost" type="number" min="0" step="500" value="0">
+  <small id="nmTotCost" style="display:block;margin-top:4px;font-weight:600;color:var(--gt)">Thành tiền lô nhập: 0 đ</small>
+  <label for="nmExp">Hạn sử dụng (HSD) lô đầu tiên</label>
+  <input id="nmExp" type="date" value="${addDays(180)}">
+  <div class="acts">
+    <button class="btn" id="mc">Hủy</button>
+    <button class="btn d" id="saveNewMatBtn" data-backscan="${preselectAfterImport?'1':'0'}">Lưu nguyên liệu mới</button>
+  </div>`);
+  setTimeout(()=>$('#nmName')?.focus(),10);
+}
+$('#newmat').onclick=()=>openNewMatModal(false);
+
 /* nhập nguyên liệu mới vào kho (có HSD + giá nhập) */
-$('#scan').onclick=()=>{const own=ROLE==='owner',g0=GRP.cf;
-  openM(`<h3>Quét nhập nguyên liệu</h3><label for="ig">Nguyên liệu</label><select id="ig">${Object.keys(GRP).map(g=>`<option value="${g}">${GRP[g].n}</option>`).join('')}</select>
+$('#scan').onclick=()=>{const canAdm=ROLE==='owner'||ROLE==='admin',keys=Object.keys(GRP),g0=GRP[keys[0]]||GRP.cf;
+  openM(`<h3>Quét nhập nguyên liệu</h3>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px">
+    <label for="ig" style="margin:0">Nguyên liệu</label>
+    ${canAdm?'<button type="button" class="btn g" id="openNewMatInScan" style="height:30px;padding:0 10px;font-size:12px;border-radius:8px">+ Thêm nguyên liệu mới</button>':''}
+  </div>
+  <select id="ig">${keys.map(g=>`<option value="${g}">${esc(GRP[g].n)} (${esc(GRP[g].c)})</option>`).join('')}</select>
   <label for="iq">Số lượng nhập (<span id="iu">${g0.eu[0]}</span>)</label><input id="iq" type="number" min="0" step="any" value="10">
   <label for="icost">Đơn giá nhập / 1 <span id="iuc">${g0.eu[0]}</span> (đ)</label><input id="icost" type="number" min="0" step="500" value="${g0.cost||0}">
   <small id="itotcost" style="display:block;margin-top:4px;font-weight:600;color:var(--gt)">Thành tiền lô nhập: ${money(10*(g0.cost||0))}</small>
-  <label for="id">Hạn sử dụng (HSD)</label><input id="id" type="date" value="${addDays(180)}"${own?'':' disabled'}>
-  <small>${own?'Chủ quán có thể chỉnh ngày HSD và giá nhập của lô mới. Lô mới tạo thành một dòng riêng trong kho.':'Ngày HSD lấy từ mã quét · chỉ Chủ quán được chỉnh sửa.'}</small>
+  <label for="id">Hạn sử dụng (HSD)</label><input id="id" type="date" value="${addDays(180)}"${canAdm?'':' disabled'}>
+  <small>${canAdm?'Chủ quán / Quản trị viên có thể thêm nguyên liệu mới, chỉnh ngày HSD và giá nhập của lô.':'Ngày HSD lấy từ mã quét · chỉ Chủ quán / Quản trị viên được chỉnh sửa.'}</small>
   <div class="acts"><button class="btn" id="mc">Hủy</button><button class="btn d" id="is">Nhập kho</button></div>`)};
-MB.addEventListener('input',e=>{if(e.target.id==='iq'||e.target.id==='icost'){const q=parseFloat($('#iq')?.value)||0,c=parseFloat($('#icost')?.value)||0;if($('#itotcost'))$('#itotcost').textContent='Thành tiền lô nhập: '+money(Math.round(q*c))}});
-MB.addEventListener('change',e=>{if(e.target.id==='ig'){const G=GRP[e.target.value];if($('#iuc'))$('#iuc').textContent=G.eu[0];if($('#icost'))$('#icost').value=G.cost||0;const q=parseFloat($('#iq')?.value)||0;if($('#itotcost'))$('#itotcost').textContent='Thành tiền lô nhập: '+money(Math.round(q*(G.cost||0)))}});
+MB.addEventListener('input',e=>{
+  if(e.target.id==='iq'||e.target.id==='icost'){const q=parseFloat($('#iq')?.value)||0,c=parseFloat($('#icost')?.value)||0;if($('#itotcost'))$('#itotcost').textContent='Thành tiền lô nhập: '+money(Math.round(q*c))}
+  if(e.target.id==='nmQty'||e.target.id==='nmCost'){const q=parseFloat($('#nmQty')?.value)||0,c=parseFloat($('#nmCost')?.value)||0;if($('#nmTotCost'))$('#nmTotCost').textContent='Thành tiền lô nhập: '+money(Math.round(q*c))}
+});
+MB.addEventListener('change',e=>{
+  if(e.target.id==='ig'){const G=GRP[e.target.value];if($('#iuc'))$('#iuc').textContent=G.eu[0];if($('#icost'))$('#icost').value=G.cost||0;const q=parseFloat($('#iq')?.value)||0;if($('#itotcost'))$('#itotcost').textContent='Thành tiền lô nhập: '+money(Math.round(q*(G.cost||0)))}
+  if(e.target.id==='nmUnit'){
+    const v=e.target.value;
+    const lbl=v==='g'?'kg':v==='ml'?'lít':v==='box'?'hộp':'cái';
+    if($('#nmEuLabel'))$('#nmEuLabel').textContent=lbl;
+    if($('#nmEuCostLabel'))$('#nmEuCostLabel').textContent=lbl;
+  }
+});
+MB.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='openNewMatInScan'){openNewMatModal(true)}
+  else if(b.id==='saveNewMatBtn'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được thêm nguyên liệu mới');
+    const code=($('#nmCode')?.value||'').trim().toUpperCase()||('NL'+String(GN+1).padStart(2,'0'));
+    const name=($('#nmName')?.value||'').trim();
+    const uSel=$('#nmUnit')?.value||'g';
+    const qty=parseFloat($('#nmQty')?.value)||0;
+    const uc=parseFloat($('#nmCost')?.value)||0;
+    const exp=$('#nmExp')?.value;
+    if(!name)return toast('Vui lòng nhập tên nguyên liệu mới');
+    if(Object.values(GRP).some(x=>x.n.toLowerCase()===name.toLowerCase()))return toast('Tên nguyên liệu “'+name+'” đã tồn tại trong kho');
+    if(qty<0||uc<0)return toast('Số lượng và đơn giá nhập không được âm');
+    if(!exp)return toast('Vui lòng chọn ngày hạn sử dụng (HSD)');
+    const gId='g'+(++GN);
+    const u=uSel==='box'?'ml':uSel;
+    const eu=uSel==='g'?['kg',1000]:uSel==='ml'?['lít',1000]:uSel==='box'?['hộp',1000]:['cái',1];
+    GRP[gId]={n:name,c:code,u,eu,cost:uc};
+    if(uSel==='box')GRP[gId].box=1;
+    const v=Math.round(qty*eu[1]*100)/100;
+    const tot=Math.round(qty*uc);
+    const lotCode=code+' · L'+ymd();
+    LOTS.push({id:'l'+(++LN),g:gId,code:lotCode,v,max:v||1,d:exp,cost:uc});
+    if(v>0)IMPORTS.push({t:dstr()+' '+hms(),iso:addDays(0),g:gId,code:lotCode,qty:v,unitCost:uc,total:tot});
+    const backScan=b.dataset.backscan==='1';
+    closeM();scan('quiet');drawOpts();drawRep();touch('Kho','NhapKho');
+    toast(`Đã thêm nguyên liệu mới: ${name} (${fmtQ(gId,v)})`);
+    if(backScan){$('#scan').click();if($('#ig')){$('#ig').value=gId;$('#ig').dispatchEvent(new Event('change'))}}
+  }
+});
 function saveImport(){const g=$('#ig').value,q=parseFloat($('#iq').value),uc=parseFloat($('#icost').value)||0,d=$('#id').value;
   if(!(q>0))return toast('Số lượng nhập phải lớn hơn 0');if(uc<0)return toast('Đơn giá nhập không hợp lệ');if(!d)return toast('Vui lòng nhập ngày HSD');
   const v=Math.round(q*GRP[g].eu[1]*100)/100,tot=Math.round(q*uc),code=GRP[g].c+' · L'+ymd();
@@ -1041,6 +1155,26 @@ function openSettings(){
   if(CUR.user==='demo')return toast('Đang ở chế độ thử · hãy tạo tài khoản quản trị viên trước');
   const adm=ROLE==='admin';
   openM(`<h3>Cài đặt quán</h3><label for="sn">Tên quán</label><input id="sn" maxlength="40" value="${esc(SHOP.name)}"><label for="stg">Khẩu hiệu (hiện dưới tên quán ở thanh trên)</label><input id="stg" maxlength="60" value="${esc(SHOP.tag)}"><div class="acts" style="margin-top:12px"><button class="btn d" id="shsave">Lưu tên quán</button></div>
+  <h3 style="margin-top:24px">Tài khoản ngân hàng &amp; Mã QR thanh toán</h3>
+  <div class="qr-card" style="margin-top:8px">
+    <div>
+      <div class="qr-preview" id="setQrPrev">${SHOP.bankQr?`<img src="${SHOP.bankQr}" alt="Mã QR ngân hàng">`:'<span>Chưa có ảnh QR<br>Chọn ảnh bên dưới</span>'}</div>
+      <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">
+        📷 Chọn ảnh mã QR
+        <input type="file" id="setQrFile" accept="image/*" hidden>
+      </label>
+      ${SHOP.bankQr?'<button type="button" id="setQrClear" style="width:100%;font-size:11px;color:var(--pinkT);margin-top:4px">Xóa ảnh QR</button>':''}
+    </div>
+    <div>
+      <label for="setBkName" style="margin-top:0">Tên ngân hàng</label>
+      <input id="setBkName" maxlength="60" placeholder="Ví dụ: Vietcombank, MB Bank, Techcombank…" value="${esc(SHOP.bankName||'')}">
+      <label for="setBkOwner">Tên chủ tài khoản</label>
+      <input id="setBkOwner" maxlength="60" placeholder="Nhập họ tên chủ tài khoản" value="${esc(SHOP.bankOwner||'')}">
+      <label for="setBkAcc">Số tài khoản</label>
+      <input id="setBkAcc" maxlength="40" placeholder="Nhập số tài khoản ngân hàng" value="${esc(SHOP.bankAcc||'')}">
+    </div>
+  </div>
+  <div class="acts" style="margin-top:12px"><button class="btn d" id="bksave">Lưu thông tin ngân hàng &amp; QR</button></div>
   <h3 style="margin-top:24px">Cấu hình Gemini AI (Thế hệ 4 mới nhất)</h3>
   <label for="gkey">Gemini API Key (Google AI Studio)</label><input id="gkey" type="password" placeholder="AIzaSy..." value="${esc(GEM_KEY)}">
   <label for="gmod">Mô hình Gemini</label><select id="gmod">${GEM_MODELS.map(m=>`<option value="${m.id}"${GEM_MODEL===m.id?' selected':''}>${m.name}</option>`).join('')}</select>
@@ -1078,7 +1212,9 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
     const er=chkAcc(n,u,p,p2);if(er)return toast(er);
     if(!hasOwner){SHOP.name=s.slice(0,40);saveShop();applyShop()}
     await mkAcc(n,u,p,'admin');CUR=ACC.find(a=>a.user===u);closeM();drawLogin();toast('Đã tạo tài khoản quản trị viên · chào '+n);enter('admin')}
-  else if(b.id==='shsave'&&ROLE!=='staff'){const n=$('#sn').value.trim();if(!n)return toast('Tên quán không được để trống');SHOP={name:n.slice(0,40),tag:$('#stg').value.trim().slice(0,60)};saveShop();applyShop();touch();toast('Đã đổi tên quán thành “'+SHOP.name+'”')}
+  else if(b.id==='shsave'&&ROLE!=='staff'){const n=$('#sn').value.trim();if(!n)return toast('Tên quán không được để trống');SHOP={...SHOP,name:n.slice(0,40),tag:$('#stg').value.trim().slice(0,60)};saveShop();applyShop();touch();toast('Đã đổi tên quán thành “'+SHOP.name+'”')}
+  else if(b.id==='bksave'&&ROLE!=='staff'){SHOP={...SHOP,bankName:$('#setBkName').value.trim().slice(0,60),bankOwner:$('#setBkOwner').value.trim().slice(0,60),bankAcc:$('#setBkAcc').value.trim().slice(0,40)};saveShop();touch();toast('Đã lưu thông tin ngân hàng & mã QR')}
+  else if(b.id==='setQrClear'&&ROLE!=='staff'){SHOP={...SHOP,bankQr:''};saveShop();touch();openSettings();toast('Đã xóa ảnh mã QR')}
   else if(b.id==='gemsave'&&ROLE!=='staff'){GEM_KEY=$('#gkey').value.trim();GEM_MODEL=$('#gmod').value;try{localStorage.setItem('nl_gem_key',GEM_KEY);localStorage.setItem('nl_gem_model',GEM_MODEL)}catch(_){}toast('Đã lưu cấu hình Gemini ('+GEM_MODEL+')')}
   else if(b.id==='acadd'&&ROLE!=='staff'){const n=$('#an').value.trim(),u=$('#au').value.trim().toLowerCase(),r=$('#ar').value,p=$('#ap').value,er=chkAcc(n,u,p,$('#ap2').value);
     if(er)return toast(er);if(ROLE==='owner'&&r!=='staff')return toast('Chủ quán chỉ tạo được tài khoản nhân viên');
@@ -1285,7 +1421,7 @@ function applyState(o){
   o=clean(o);
   if(Array.isArray(o.CATS)&&o.CATS.length)CATS=o.CATS;if(Array.isArray(o.TP)&&o.TP.length)TP=o.TP;if(Array.isArray(o.FAVS))FAVS=o.FAVS;
   MENU=o.MENU;Object.keys(GRP).forEach(k=>delete GRP[k]);Object.assign(GRP,o.GRP);LOTS=o.LOTS;TBL=o.TBL;curT=o.curT;if(!tb(curT))curT=TBL[0].id;order=tb(curT).order;
-  seq=o.seq||1;ORDERS=o.ORDERS||[];IMPORTS=o.IMPORTS||[];REPORTS=o.REPORTS||[];SHF=o.SHF||{n:0,rev:0,used:{},req:[]};GN=o.GN||0;LN=o.LN||0;NOTES=o.NOTES||{};if(o.SHOP&&o.SHOP.name){SHOP={name:String(o.SHOP.name).slice(0,40),tag:String(o.SHOP.tag||'').slice(0,60)};saveShop();applyShop()}
+  seq=o.seq||1;ORDERS=o.ORDERS||[];IMPORTS=o.IMPORTS||[];REPORTS=o.REPORTS||[];SHF=o.SHF||{n:0,rev:0,used:{},req:[]};GN=o.GN||0;LN=o.LN||0;NOTES=o.NOTES||{};if(o.SHOP&&o.SHOP.name){SHOP={name:String(o.SHOP.name).slice(0,40),tag:String(o.SHOP.tag||'').slice(0,60),bankName:String(o.SHOP.bankName||SHOP.bankName||''),bankAcc:String(o.SHOP.bankAcc||SHOP.bankAcc||''),bankOwner:String(o.SHOP.bankOwner||SHOP.bankOwner||''),bankQr:String(o.SHOP.bankQr||SHOP.bankQr||'')};saveShop();applyShop()}
   cat=MENU[0]?MENU[0].c:0;cfg.name=MENU[0]?MENU[0].n:'';tOpen=false;
   drawCats();drawFavs();drawOpts();drawOrder();drawKho();drawRep();scan('quiet')}
 async function restore(){
