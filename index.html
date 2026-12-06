@@ -771,14 +771,26 @@ function drawGs(){$('#gsbtn').textContent=SHEET?'Google Sheet ✓':'Thêm Google
 async function gs(tool,input){
   if(!SHEET)throw new Error('Chưa cấu hình Google Sheet');
   if(SHEET.url){
-    const res=await fetch(SHEET.url,{
-      method:'POST',
-      headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action:tool,spreadsheetId:SHEET.id,...input})
-    });
-    const data=await res.json();
-    if(data.error)throw new Error(data.error);
-    return {payload:data};
+    let lastErr;
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const res=await fetch(SHEET.url,{
+          method:'POST',
+          redirect:'follow',
+          headers:{'Content-Type':'text/plain;charset=utf-8'},
+          body:JSON.stringify({action:tool,spreadsheetId:SHEET.id,...input})
+        });
+        const text=await res.text();
+        let data;
+        try{data=JSON.parse(text);}catch(_){throw new Error('Apps Script phản hồi không hợp lệ (có thể đang khởi động lại)');}
+        if(data.error)throw new Error(data.error);
+        return {payload:data};
+      }catch(e){
+        lastErr=e;
+        if(attempt===0)await new Promise(r=>setTimeout(r,800));
+      }
+    }
+    throw lastErr;
   }
   if(SHEET.token){
     const base=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SHEET.id)}`;
@@ -826,6 +838,10 @@ const stateObj=()=>({v:1,MENU,GRP,LOTS,TBL:TBL.map(t=>({id:t.id,order:t.id===cur
 function blobRows(){const j=JSON.stringify(stateObj()),r=[['JSON']];for(let i=0;i<j.length;i+=45000)r.push([j.slice(i,i+45000)]);return r}
 async function writeTab(t){
   const rows=t==='DuLieu'?blobRows():[HEAD[t],...ROWS[t]()];
+  if(SHEET&&SHEET.url){
+    await gs('replace_values',{spreadsheetId:SHEET.id,range:t+'!A1',values:rows});
+    return;
+  }
   try{await gs('batch_clear_values',{spreadsheetId:SHEET.id,ranges:[t+'!A:Z']})}catch(e){await gs('update_spreadsheet',{spreadsheetId:SHEET.id,requests:[{addSheet:{properties:{title:t}}}]})}
   await gs('update_values',{spreadsheetId:SHEET.id,range:t+'!A1',values:rows})}
 function touch(...t){if(!SHEET)return;if(!SHEET.ready){gsStatus('Sheet: chưa đồng bộ');return}t.forEach(x=>DIRTY.add(x));DIRTY.add('DuLieu');clearTimeout(FT);FT=setTimeout(flush,1200);gsStatus('Sheet: chờ lưu…')}
@@ -852,32 +868,59 @@ async function restore(){
     applyState(JSON.parse(rows.slice(1).map(x=>x[0]||'').join('')));SHEET.ready=true;persist();drawGs();toast('Đã khôi phục dữ liệu từ Google Sheet');await syncAllNow()
   }catch(e){gsStatus('Sheet: lỗi đọc');toast(gsErr(e))}}
 
-const APPS_SCRIPT_CODE=`function doPost(e){
-  var d=JSON.parse(e.postData.contents);
-  var ss=d.spreadsheetId?SpreadsheetApp.openById(d.spreadsheetId):SpreadsheetApp.getActiveSpreadsheet();
-  var act=d.action;
-  if(act==='get_spreadsheet'){
-    return out({properties:{title:ss.getName()},sheets:ss.getSheets().map(function(s){return{properties:{title:s.getName()}}})});
+const APPS_SCRIPT_CODE=`function doGet(e){
+  return out({ok:true,status:'alive'});
+}
+function doPost(e){
+  if(!e||!e.postData||!e.postData.contents){
+    return out({error:'Không nhận được dữ liệu POST'});
   }
-  if(act==='update_spreadsheet'){
-    (d.requests||[]).forEach(function(r){if(r.addSheet){var t=r.addSheet.properties.title;if(!ss.getSheetByName(t))ss.insertSheet(t);}});
-    return out({ok:true});
+  var lock=LockService.getScriptLock();
+  try{
+    lock.waitLock(15000);
+  }catch(err){
+    return out({error:'Hệ thống đang bận đồng bộ, vui lòng thử lại.'});
   }
-  if(act==='get_values'){
-    var sh=ss.getSheetByName(d.range.split('!')[0]);
-    return out({values:sh?sh.getDataRange().getValues():[]});
+  try{
+    var d=JSON.parse(e.postData.contents);
+    var ss=d.spreadsheetId?SpreadsheetApp.openById(d.spreadsheetId):SpreadsheetApp.getActiveSpreadsheet();
+    var act=d.action;
+    if(act==='get_spreadsheet'){
+      return out({properties:{title:ss.getName()},sheets:ss.getSheets().map(function(s){return{properties:{title:s.getName()}}})});
+    }
+    if(act==='update_spreadsheet'){
+      (d.requests||[]).forEach(function(r){if(r.addSheet){var t=r.addSheet.properties.title;if(!ss.getSheetByName(t))ss.insertSheet(t);}});
+      return out({ok:true});
+    }
+    if(act==='get_values'){
+      var sh=ss.getSheetByName(d.range.split('!')[0]);
+      return out({values:sh?sh.getDataRange().getValues():[]});
+    }
+    if(act==='batch_clear_values'){
+      (d.ranges||[]).forEach(function(rg){var sh=ss.getSheetByName(rg.split('!')[0]);if(sh)sh.clearContents();});
+      return out({ok:true});
+    }
+    if(act==='update_values'){
+      var name=d.range.split('!')[0],sh=ss.getSheetByName(name)||ss.insertSheet(name);
+      var v=d.values||[];
+      if(v.length&&v[0].length)sh.getRange(1,1,v.length,v[0].length).setValues(v);
+      SpreadsheetApp.flush();
+      return out({ok:true});
+    }
+    if(act==='replace_values'){
+      var name=d.range.split('!')[0],sh=ss.getSheetByName(name)||ss.insertSheet(name);
+      sh.clearContents();
+      var v=d.values||[];
+      if(v.length&&v[0].length)sh.getRange(1,1,v.length,v[0].length).setValues(v);
+      SpreadsheetApp.flush();
+      return out({ok:true});
+    }
+    return out({error:'Unknown action'});
+  }catch(err){
+    return out({error:err.toString()});
+  }finally{
+    lock.releaseLock();
   }
-  if(act==='batch_clear_values'){
-    (d.ranges||[]).forEach(function(rg){var sh=ss.getSheetByName(rg.split('!')[0]);if(sh)sh.clearContents();});
-    return out({ok:true});
-  }
-  if(act==='update_values'){
-    var name=d.range.split('!')[0],sh=ss.getSheetByName(name)||ss.insertSheet(name);
-    var v=d.values||[];
-    if(v.length&&v[0].length)sh.getRange(1,1,v.length,v[0].length).setValues(v);
-    return out({ok:true});
-  }
-  return out({error:'Unknown action'});
 }
 function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);}`;
 
