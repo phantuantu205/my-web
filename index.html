@@ -562,55 +562,60 @@ function renderPayBody(tot){
   }
   if(m==='bank'){
     const owBk=SHOP.bankOwnerRole,adBk=SHOP.bankAdminRole;
-    const hasOw=owBk&&(owBk.bankQr||owBk.bankName||owBk.bankAcc||owBk.bankOwner);
-    const hasAd=adBk&&(adBk.bankQr||adBk.bankName||adBk.bankAcc||adBk.bankOwner);
+    const hasOw=owBk&&(owBk.bankQr||owBk.bankBin||owBk.bankName||owBk.bankAcc||owBk.bankOwner);
+    const hasAd=adBk&&(adBk.bankQr||adBk.bankBin||adBk.bankName||adBk.bankAcc||adBk.bankOwner);
     const curBk=getActiveBank();
     const activeLabel=SHOP.activeBank==='admin'?'Tài khoản Quản trị viên':'Tài khoản Chủ quán';
+    const transferNote=`Ban ${curT} Don ${String(seq).padStart(3,'0')}`;
     const switcher=(hasOw&&hasAd)?`<div style="display:flex;gap:8px;margin-bottom:8px">
       <button type="button" class="chip ${SHOP.activeBank==='owner'?'on':''}" data-switchbk="owner" style="height:34px;font-size:12px">🏦 TK Chủ quán</button>
       <button type="button" class="chip ${SHOP.activeBank==='admin'?'on':''}" data-switchbk="admin" style="height:34px;font-size:12px">🛡️ TK Quản trị viên</button>
     </div>`:'';
     if(ROLE==='staff'){
       const hasAny=hasOw||hasAd;
+      const qrInfo=getDisplayQr(curBk,tot,transferNote);
       return `${switcher}<div class="qr-card">
         <div>
-          <div class="qr-preview" id="qrPrevBox">${curBk.bankQr?`<img src="${curBk.bankQr}" data-zoomqr="active" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chưa có mã QR<br>Liên hệ Chủ quán / Quản trị viên để thiết lập</span>'}</div>
-          ${curBk.bankQr?'<button type="button" class="btn g" data-zoomqr="active" style="width:100%;height:36px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>':''}
+          <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}" data-zoomqr="active" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chưa có mã QR<br>Liên hệ Chủ quán / Quản trị viên để thiết lập</span>'}</div>
+          ${qrInfo.src?'<button type="button" class="btn g" data-zoomqr="active" style="width:100%;height:36px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>':''}
         </div>
         <div>
           <div style="font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.3px">THÔNG TIN CHUYỂN KHOẢN (${activeLabel.toUpperCase()})</div>
           ${hasAny?`
-            <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:13px">
+            <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:13px">
               <div><span class="muted">Ngân hàng:</span> <b>${esc(curBk.bankName||'Chưa cập nhật')}</b></div>
               <div><span class="muted">Chủ tài khoản:</span> <b>${esc(curBk.bankOwner||'Chưa cập nhật')}</b></div>
               <div><span class="muted">Số tài khoản:</span> <b style="font-size:15px;color:var(--gt)">${esc(curBk.bankAcc||'Chưa cập nhật')}</b></div>
+              <div><span class="muted">Số tiền tự điền:</span> <b style="font-size:15px;color:var(--gt)">${money(tot)}</b></div>
+              <div><span class="muted">Nội dung CK:</span> <b>${esc(transferNote)}</b></div>
             </div>
+            ${qrInfo.isDynamic?'<div style="margin-top:8px;background:var(--lime);color:var(--limeT);padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600">✓ Mã VietQR tự động điền sẵn '+money(tot)+' khi khách quét</div>':'<small style="display:block;margin-top:6px;color:var(--amberT)">⚠ Đang dùng ảnh QR tĩnh (chưa chọn ngân hàng trong danh sách nên app ngân hàng chưa tự điền số tiền).</small>'}
           `:'<p class="muted" style="margin-top:8px">Chủ quán hoặc Quản trị viên chưa cài đặt thông tin tài khoản ngân hàng.</p>'}
-          <small style="display:block;margin-top:10px;color:var(--mut)">🔒 Chỉ Chủ quán và Quản trị viên mới có quyền thêm hoặc sửa mã QR và thông tin tài khoản.</small>
         </div>
       </div>`;
     }
     const myBk=getBankForRole(ROLE);
     const myRoleTitle=ROLE==='admin'?'Quản trị viên':'Chủ quán';
+    const qrInfo=getDisplayQr(myBk,tot,transferNote);
     return `${switcher}<div class="qr-card">
       <div>
-        <div class="qr-preview" id="qrPrevBox">${myBk.bankQr?`<img src="${myBk.bankQr}" data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:`<span>Chưa có ảnh QR (${myRoleTitle})<br>Bấm nút bên dưới để tải ảnh lên</span>`}</div>
-        ${myBk.bankQr?`<button type="button" class="btn g" data-zoomqr="${ROLE}" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>`:''}
+        <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}" data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:`<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>`}</div>
+        <div id="qrZoomBtnWrap">${qrInfo.src?`<button type="button" class="btn g" data-zoomqr="${ROLE}" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>`:''}</div>
         <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:6px;cursor:pointer">
-          📷 Chọn ảnh QR (${myRoleTitle})
+          📷 Hoặc tải ảnh QR tĩnh
           <input type="file" id="qrFile" accept="image/*" hidden>
         </label>
-        ${myBk.bankQr?'<button type="button" id="qrClear" style="width:100%;font-size:11px;color:var(--pinkT);margin-top:4px">Xóa ảnh QR</button>':''}
+        ${myBk.bankQr?'<button type="button" id="qrClear" style="width:100%;font-size:11px;color:var(--pinkT);margin-top:4px">Xóa ảnh QR tĩnh</button>':''}
       </div>
       <div>
         <div style="font-size:11px;font-weight:700;color:var(--gt);margin-bottom:6px">TÀI KHOẢN CỦA ${myRoleTitle.toUpperCase()}</div>
-        <label for="bkName" style="margin-top:0">Tên ngân hàng</label>
-        <input id="bkName" placeholder="Ví dụ: Vietcombank, MB Bank, Techcombank…" value="${esc(myBk.bankName||'')}">
-        <label for="bkOwner">Tên chủ tài khoản</label>
-        <input id="bkOwner" placeholder="Nhập họ tên chủ tài khoản" value="${esc(myBk.bankOwner||'')}">
+        <label for="bkBin" style="margin-top:0">Ngân hàng (tự động tạo QR điền sẵn ${money(tot)})</label>
+        <select id="bkBin">${bankOptionsHtml(myBk)}</select>
         <label for="bkAcc">Số tài khoản</label>
         <input id="bkAcc" placeholder="Nhập số tài khoản ngân hàng" value="${esc(myBk.bankAcc||'')}">
-        <small style="display:block;margin-top:6px">Dữ liệu được lưu riêng cho vai trò <b>${myRoleTitle}</b>.</small>
+        <label for="bkOwner">Tên chủ tài khoản</label>
+        <input id="bkOwner" placeholder="Nhập họ tên chủ tài khoản" value="${esc(myBk.bankOwner||'')}">
+        <div id="qrAutoHint" style="margin-top:8px;font-size:12px">${qrInfo.isDynamic?`<span style="color:var(--gt);font-weight:600">✓ Đã tạo VietQR tự động điền sẵn ${money(tot)} · ND: ${esc(transferNote)}</span>`:'<span class="muted">Chọn ngân hàng và nhập số tài khoản để mã QR tự động nhận số tiền đơn hàng.</span>'}</div>
       </div>
     </div>`;
   }
@@ -618,6 +623,18 @@ function renderPayBody(tot){
     <div style="font-weight:600;color:var(--gt)">Thanh toán qua Ví điện tử (MoMo / ZaloPay / VNPay) hoặc Quẹt thẻ POS</div>
     <p class="muted" style="margin:6px 0 0">Vui lòng xác nhận giao dịch <b>${money(tot)}</b> đã báo thành công trên máy POS hoặc ứng dụng ví trước khi bấm Hoàn tất.</p>
   </div>`;
+}
+function refreshLiveQrPreview(){
+  const bk=getBankForRole(ROLE);
+  const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+  const transferNote=`Ban ${curT} Don ${String(seq).padStart(3,'0')}`;
+  const qrInfo=getDisplayQr(bk,tot,transferNote);
+  const box=$('#qrPrevBox');
+  if(box)box.innerHTML=qrInfo.src?`<img src="${qrInfo.src}" data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>';
+  const wrap=$('#qrZoomBtnWrap');
+  if(wrap)wrap.innerHTML=qrInfo.src?`<button type="button" class="btn g" data-zoomqr="${ROLE}" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>`:'';
+  const hint=$('#qrAutoHint');
+  if(hint)hint.innerHTML=qrInfo.isDynamic?`<span style="color:var(--gt);font-weight:600">✓ Đã tạo VietQR tự động điền sẵn ${money(tot)} · ND: ${esc(transferNote)}</span>`:'<span class="muted">Chọn ngân hàng và nhập số tài khoản để mã QR tự động nhận số tiền đơn hàng.</span>';
 }
 function openPayModal(){
   const tot=order.reduce((s,x)=>s+x.p*x.q,0);
@@ -714,11 +731,46 @@ MB.addEventListener('input',e=>{
       res.innerHTML=`<span>${PAY_STATE.cashGiven>0?(diff>=0?'Tiền thừa trả lại khách:':'Khách còn đưa thiếu:'):'Nhập tiền khách đưa để tính tiền thừa'}</span>
       <b style="color:${PAY_STATE.cashGiven===0?'var(--mut)':diff>=0?'var(--gt)':'var(--pinkT)'}">${PAY_STATE.cashGiven>0?money(Math.abs(diff)):'0 đ'}</b>`;
     }
-  }else if(e.target.id==='bkName'){if(ROLE!=='owner'&&ROLE!=='admin')return;getBankForRole(ROLE).bankName=e.target.value.slice(0,60);saveShop();touch()}
-  else if(e.target.id==='bkOwner'){if(ROLE!=='owner'&&ROLE!=='admin')return;getBankForRole(ROLE).bankOwner=e.target.value.slice(0,60);saveShop();touch()}
-  else if(e.target.id==='bkAcc'){if(ROLE!=='owner'&&ROLE!=='admin')return;getBankForRole(ROLE).bankAcc=e.target.value.slice(0,40);saveShop();touch()}
+  }else if(e.target.id==='bkOwner'||e.target.id==='bkAcc'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const bk=getBankForRole(ROLE);
+    if(e.target.id==='bkOwner')bk.bankOwner=e.target.value.slice(0,60);
+    if(e.target.id==='bkAcc')bk.bankAcc=e.target.value.slice(0,40);
+    saveShop();touch();
+    refreshLiveQrPreview();
+  }
 });
 MB.addEventListener('change',e=>{
+  if(e.target.id==='bkBin'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const bk=getBankForRole(ROLE);
+    const val=e.target.value;
+    if(val&&val!=='__custom'){
+      const found=BANK_LIST.find(b=>b.bin===val);
+      bk.bankBin=val;
+      if(found)bk.bankName=found.name;
+    }else if(!val){
+      bk.bankBin='';bk.bankName='';
+    }
+    saveShop();touch();
+    refreshLiveQrPreview();
+    return;
+  }
+  if(e.target.id==='setBkBin'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const rKey=(e.target.dataset.bkrole==='admin'||e.target.dataset.bkrole==='owner')?e.target.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
+    const bk=getBankForRole(rKey);
+    const val=e.target.value;
+    if(val&&val!=='__custom'){
+      const found=BANK_LIST.find(b=>b.bin===val);
+      bk.bankBin=val;
+      if(found)bk.bankName=found.name;
+    }else if(!val){
+      bk.bankBin='';bk.bankName='';
+    }
+    saveShop();touch();
+    return;
+  }
   if(e.target.id==='qrFile'&&e.target.files&&e.target.files[0]){
     if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được tải ảnh mã QR');
     const file=e.target.files[0];
@@ -763,17 +815,21 @@ $('#tgrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;
 const QZ=$('#qrZoomOverlay');
 function openQrZoom(mode){
   const bk=mode==='admin'?SHOP.bankAdminRole:mode==='owner'?SHOP.bankOwnerRole:getActiveBank();
-  if(!bk||!bk.bankQr)return toast('Chưa có ảnh mã QR để phóng to');
   const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+  const transferNote=tot>0?`Ban ${curT} Don ${String(seq).padStart(3,'0')}`:SHOP.name;
+  const qrInfo=getDisplayQr(bk,tot,transferNote);
+  if(!bk||!qrInfo.src)return toast('Chưa có mã QR để phóng to');
   const roleTag=mode==='admin'?'Tài khoản Quản trị viên':mode==='owner'?'Tài khoản Chủ quán':(SHOP.activeBank==='admin'?'Tài khoản Quản trị viên':'Tài khoản Chủ quán');
   QZ.innerHTML=`<div class="qr-zoom-box" role="dialog" aria-modal="true">
     <div style="font-size:12px;font-weight:700;color:#286548;letter-spacing:.4px">${esc(SHOP.name.toUpperCase())} · ${esc(roleTag.toUpperCase())}</div>
-    ${tot>0?`<div style="font-size:24px;font-weight:700;color:#286548;margin-top:4px">${money(tot)}</div>`:''}
-    <div class="qr-zoom-img"><img src="${bk.bankQr}" alt="Mã QR phóng to"></div>
-    <div style="font-size:14px;line-height:1.5;color:#233d32">
+    ${tot>0?`<div style="font-size:26px;font-weight:700;color:#286548;margin-top:4px">${money(tot)}</div>`:''}
+    ${qrInfo.isDynamic&&tot>0?'<div style="display:inline-block;background:#d6ef9e;color:#286548;font-size:12px;font-weight:600;padding:4px 12px;border-radius:99px;margin-top:4px">✓ Quét mã tự động nhận đúng số tiền</div>':''}
+    <div class="qr-zoom-img"><img src="${qrInfo.src}" alt="Mã QR phóng to"></div>
+    <div style="font-size:14px;line-height:1.55;color:#233d32">
       ${bk.bankName?`<div>Ngân hàng: <b>${esc(bk.bankName)}</b></div>`:''}
       ${bk.bankOwner?`<div>Chủ TK: <b>${esc(bk.bankOwner)}</b></div>`:''}
       ${bk.bankAcc?`<div>Số TK: <b style="font-size:17px;color:#286548">${esc(bk.bankAcc)}</b></div>`:''}
+      ${tot>0?`<div>Nội dung CK: <b>${esc(transferNote)}</b></div>`:''}
     </div>
     <button type="button" class="btn d" id="closeQrZoom" style="width:100%;height:46px;margin-top:16px">Đóng mã QR phóng to</button>
   </div>`;
@@ -1186,12 +1242,93 @@ const GEM_MODELS=[
   {id:'gemini-4-hydrogen-thinking',name:'Gemini 4 Hydrogen Thinking (Suy luận từng bước)'},
   {id:'gemini-4-carbon',name:'Gemini 4 Carbon (Phân tích chuyên sâu)'}
 ];
-const emptyBank=()=>({bankName:'',bankAcc:'',bankOwner:'',bankQr:''});
+const BANK_LIST=[
+  {bin:'970436',code:'VCB',name:'Vietcombank'},
+  {bin:'970422',code:'MB',name:'MB Bank'},
+  {bin:'970407',code:'TCB',name:'Techcombank'},
+  {bin:'970415',code:'ICB',name:'VietinBank'},
+  {bin:'970418',code:'BIDV',name:'BIDV'},
+  {bin:'970405',code:'VBA',name:'Agribank'},
+  {bin:'970416',code:'ACB',name:'ACB'},
+  {bin:'970432',code:'VPB',name:'VPBank'},
+  {bin:'970423',code:'TPB',name:'TPBank'},
+  {bin:'970403',code:'STB',name:'Sacombank'},
+  {bin:'970437',code:'HDB',name:'HDBank'},
+  {bin:'970441',code:'VIB',name:'VIB'},
+  {bin:'970443',code:'SHB',name:'SHB'},
+  {bin:'970448',code:'OCB',name:'OCB'},
+  {bin:'970426',code:'MSB',name:'MSB'},
+  {bin:'970454',code:'VCCB',name:'BVBank (Bản Việt)'},
+  {bin:'970449',code:'LPB',name:'LPBank'},
+  {bin:'970431',code:'EIB',name:'Eximbank'},
+  {bin:'970428',code:'NAB',name:'Nam A Bank'},
+  {bin:'970429',code:'SCB',name:'SCB'},
+  {bin:'970433',code:'VIETBANK',name:'VietBank'},
+  {bin:'970427',code:'VAB',name:'VietABank'},
+  {bin:'970409',code:'BAB',name:'Bac A Bank'},
+  {bin:'970412',code:'PVB',name:'PVcomBank'},
+  {bin:'970414',code:'OJB',name:'OceanBank'},
+  {bin:'970419',code:'NCB',name:'NCB'},
+  {bin:'970424',code:'SHBVN',name:'Shinhan Bank'},
+  {bin:'970439',code:'PBVN',name:'Public Bank'},
+  {bin:'970458',code:'UOB',name:'UOB Vietnam'},
+  {bin:'970457',code:'WVN',name:'Woori Bank'},
+  {bin:'422589',code:'CIMB',name:'CIMB Vietnam'},
+  {bin:'970462',code:'KBHN',name:'Kookmin Bank'},
+  {bin:'970468',code:'SEAB',name:'SeABank'},
+  {bin:'970438',code:'BVB',name:'BaoViet Bank'},
+  {bin:'970430',code:'PGB',name:'PGBank'},
+  {bin:'970406',code:'DOB',name:'DongA Bank'},
+  {bin:'970425',code:'ABB',name:'ABBANK'},
+  {bin:'970452',code:'KLB',name:'KienlongBank'},
+  {bin:'970446',code:'COOPBANK',name:'Co-opBank'},
+  {bin:'970460',code:'CAKE',name:'CAKE by VPBank'},
+  {bin:'970463',code:'UBANK',name:'Ubank by VPBank'},
+  {bin:'963388',code:'TIMO',name:'Timo by BVBank'}
+];
+function resolveBankCode(bk){
+  if(!bk)return '';
+  if(bk.bankBin)return bk.bankBin;
+  const raw=String(bk.bankName||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(!raw)return '';
+  const found=BANK_LIST.find(b=>raw.includes(b.code.toLowerCase())||raw.includes(b.name.toLowerCase().replace(/[^a-z0-9]/g,''))||raw===b.bin);
+  return found?found.bin:'';
+}
+function stripAccents(str){
+  return String(str||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^a-zA-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+}
+function buildVietQrUrl(bk,amount,note){
+  if(!bk)return '';
+  const code=resolveBankCode(bk);
+  const acc=String(bk.bankAcc||'').replace(/[^a-zA-Z0-9]/g,'');
+  if(!code||!acc)return '';
+  const amt=Math.max(0,Math.round(+amount||0));
+  const addInfo=encodeURIComponent(stripAccents(note||'Thanh toan').slice(0,50));
+  const accName=encodeURIComponent(stripAccents(bk.bankOwner||'').slice(0,50));
+  let url=`https://img.vietqr.io/image/${encodeURIComponent(code)}-${encodeURIComponent(acc)}-compact2.png?amount=${amt}&addInfo=${addInfo}`;
+  if(accName)url+=`&accountName=${accName}`;
+  return url;
+}
+function getDisplayQr(bk,amount,note){
+  if(!bk)return{src:'',isDynamic:false};
+  const dyn=buildVietQrUrl(bk,amount,note);
+  if(dyn)return{src:dyn,isDynamic:true};
+  if(bk.bankQr)return{src:bk.bankQr,isDynamic:false};
+  return{src:'',isDynamic:false};
+}
+function bankOptionsHtml(bk){
+  const curBin=resolveBankCode(bk);
+  const curName=bk&&bk.bankName?bk.bankName:'';
+  return `<option value="">-- Chọn ngân hàng (tự tạo QR kèm số tiền) --</option>`+
+    BANK_LIST.map(b=>`<option value="${b.bin}" data-bname="${esc(b.name)}"${curBin===b.bin?' selected':''}>${esc(b.name)} (${b.code})</option>`).join('')+
+    (curName&&!curBin?`<option value="__custom" selected>${esc(curName)}</option>`:'');
+}
+const emptyBank=()=>({bankBin:'',bankName:'',bankAcc:'',bankOwner:'',bankQr:''});
 let ACC=[],SHOP={name:'Nguyên Lãng',tag:'Cà phê & những ngày xanh',bankOwnerRole:emptyBank(),bankAdminRole:emptyBank(),activeBank:'owner'},CUR=null,FAIL=0,LOCK=0;
 function normBankObj(sh){
-  const legacy={bankName:String(sh?.bankName||''),bankAcc:String(sh?.bankAcc||''),bankOwner:String(sh?.bankOwner||''),bankQr:String(sh?.bankQr||'')};
-  const ow=sh?.bankOwnerRole?{bankName:String(sh.bankOwnerRole.bankName||''),bankAcc:String(sh.bankOwnerRole.bankAcc||''),bankOwner:String(sh.bankOwnerRole.bankOwner||''),bankQr:String(sh.bankOwnerRole.bankQr||'')}:legacy;
-  const ad=sh?.bankAdminRole?{bankName:String(sh.bankAdminRole.bankName||''),bankAcc:String(sh.bankAdminRole.bankAcc||''),bankOwner:String(sh.bankAdminRole.bankOwner||''),bankQr:String(sh.bankAdminRole.bankQr||'')}:emptyBank();
+  const legacy={bankBin:String(sh?.bankBin||''),bankName:String(sh?.bankName||''),bankAcc:String(sh?.bankAcc||''),bankOwner:String(sh?.bankOwner||''),bankQr:String(sh?.bankQr||'')};
+  const ow=sh?.bankOwnerRole?{bankBin:String(sh.bankOwnerRole.bankBin||''),bankName:String(sh.bankOwnerRole.bankName||''),bankAcc:String(sh.bankOwnerRole.bankAcc||''),bankOwner:String(sh.bankOwnerRole.bankOwner||''),bankQr:String(sh.bankOwnerRole.bankQr||'')}:legacy;
+  const ad=sh?.bankAdminRole?{bankBin:String(sh.bankAdminRole.bankBin||''),bankName:String(sh.bankAdminRole.bankName||''),bankAcc:String(sh.bankAdminRole.bankAcc||''),bankOwner:String(sh.bankAdminRole.bankOwner||''),bankQr:String(sh.bankAdminRole.bankQr||'')}:emptyBank();
   const act=(sh?.activeBank==='admin'||sh?.activeBank==='owner')?sh.activeBank:'owner';
   return{name:String(sh?.name||'Nguyên Lãng').slice(0,40),tag:String(sh?.tag||'').slice(0,60),bankOwnerRole:ow,bankAdminRole:ad,activeBank:act};
 }
@@ -1199,7 +1336,7 @@ const getBankForRole=r=>r==='admin'?SHOP.bankAdminRole:SHOP.bankOwnerRole;
 const getActiveBank=()=>{
   const primary=SHOP.activeBank==='admin'?SHOP.bankAdminRole:SHOP.bankOwnerRole;
   const fallback=SHOP.activeBank==='admin'?SHOP.bankOwnerRole:SHOP.bankAdminRole;
-  const has=b=>b&&(b.bankQr||b.bankName||b.bankAcc||b.bankOwner);
+  const has=b=>b&&(b.bankQr||b.bankBin||b.bankName||b.bankAcc||b.bankOwner);
   return has(primary)?primary:(has(fallback)?fallback:primary);
 };
 try{
@@ -1237,7 +1374,7 @@ function openSettings(){
     const bk=getBankForRole(rKey);
     return `<div class="qr-card" style="margin-top:8px">
       <div>
-        <div class="qr-preview" id="setQrPrev">${bk.bankQr?`<img src="${bk.bankQr}" data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chưa có ảnh QR<br>Chọn ảnh bên dưới</span>'}</div>${bk.bankQr?`<button type="button" class="btn g" data-zoomqr="${rKey}" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}
+        ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}" data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="${rKey}" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
         <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">
           📷 Chọn ảnh mã QR
           <input type="file" id="setQrFile" data-bkrole="${rKey}" accept="image/*" hidden>
@@ -1245,8 +1382,8 @@ function openSettings(){
         ${bk.bankQr?`<button type="button" id="setQrClear" data-bkrole="${rKey}" style="width:100%;font-size:11px;color:var(--pinkT);margin-top:4px">Xóa ảnh QR</button>`:''}
       </div>
       <div>
-        <label for="setBkName" style="margin-top:0">Tên ngân hàng</label>
-        <input id="setBkName" maxlength="60" placeholder="Ví dụ: Vietcombank, MB Bank, Techcombank…" value="${esc(bk.bankName||'')}">
+        <label for="setBkBin" style="margin-top:0">Ngân hàng (tự động tạo VietQR kèm số tiền)</label>
+        <select id="setBkBin" data-bkrole="${rKey}">${bankOptionsHtml(bk)}</select>
         <label for="setBkOwner">Tên chủ tài khoản</label>
         <input id="setBkOwner" maxlength="60" placeholder="Nhập họ tên chủ tài khoản" value="${esc(bk.bankOwner||'')}">
         <label for="setBkAcc">Số tài khoản</label>
@@ -1321,7 +1458,7 @@ function openAdminBankModal(){
   <p class="muted">Thiết lập thông tin ngân hàng riêng cho <b>Quản trị viên</b>. Dữ liệu này độc lập hoàn toàn với tài khoản của Chủ quán.</p>
   <div class="qr-card" style="margin-top:12px">
     <div>
-      <div class="qr-preview" id="setQrPrev">${bk.bankQr?`<img src="${bk.bankQr}" data-zoomqr="admin" title="Bấm để phóng to mã QR" alt="Mã QR Quản trị viên">`:'<span>Chưa có ảnh QR<br>Chọn ảnh bên dưới</span>'}</div>${bk.bankQr?`<button type="button" class="btn g" data-zoomqr="admin" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}
+      ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}" data-zoomqr="admin" title="Bấm để phóng to mã QR" alt="Mã QR Quản trị viên">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="admin" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
       <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">
         📷 Chọn ảnh QR Quản trị viên
         <input type="file" id="setQrFile" data-bkrole="admin" accept="image/*" hidden>
@@ -1329,8 +1466,8 @@ function openAdminBankModal(){
       ${bk.bankQr?'<button type="button" id="setQrClear" data-bkrole="admin" style="width:100%;font-size:11px;color:var(--pinkT);margin-top:4px">Xóa ảnh QR</button>':''}
     </div>
     <div>
-      <label for="setBkName" style="margin-top:0">Tên ngân hàng</label>
-      <input id="setBkName" maxlength="60" placeholder="Ví dụ: Vietcombank, MB Bank, Techcombank…" value="${esc(bk.bankName||'')}">
+      <label for="setBkBin" style="margin-top:0">Ngân hàng (tự động tạo VietQR kèm số tiền)</label>
+      <select id="setBkBin" data-bkrole="admin">${bankOptionsHtml(bk)}</select>
       <label for="setBkOwner">Tên chủ tài khoản</label>
       <input id="setBkOwner" maxlength="60" placeholder="Nhập họ tên chủ tài khoản" value="${esc(bk.bankOwner||'')}">
       <label for="setBkAcc">Số tài khoản</label>
@@ -1362,13 +1499,23 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
   else if(b.id==='bksave'&&ROLE!=='staff'){
     const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
     const target=getBankForRole(rKey);
-    target.bankName=$('#setBkName').value.trim().slice(0,60);
+    const binSel=$('#setBkBin');
+    if(binSel){
+      const val=binSel.value;
+      if(val&&val!=='__custom'){
+        const found=BANK_LIST.find(x=>x.bin===val);
+        target.bankBin=val;
+        if(found)target.bankName=found.name;
+      }else if(!val){
+        target.bankBin='';target.bankName='';
+      }
+    }
     target.bankOwner=$('#setBkOwner').value.trim().slice(0,60);
     target.bankAcc=$('#setBkAcc').value.trim().slice(0,40);
     if($('#setActiveBk'))SHOP.activeBank=$('#setActiveBk').value==='admin'?'admin':'owner';
     saveShop();touch();
-    if($('#adbankModalFlag'))closeM();
-    toast('Đã lưu thông tin ngân hàng & QR ('+(rKey==='admin'?'Quản trị viên':'Chủ quán')+')');
+    if($('#adbankModalFlag'))openAdminBankModal();else openSettings();
+    toast('Đã lưu thông tin ngân hàng & VietQR ('+(rKey==='admin'?'Quản trị viên':'Chủ quán')+')');
   }
   else if(b.id==='setQrClear'&&ROLE!=='staff'){
     const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
