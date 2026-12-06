@@ -576,7 +576,7 @@ function renderPayBody(tot){
       const qrInfo=getDisplayQr(curBk,tot,transferNote);
       return `${switcher}<div class="qr-card">
         <div>
-          <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}" data-zoomqr="active" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chưa có mã QR<br>Liên hệ Chủ quán / Quản trị viên để thiết lập</span>'}</div>
+          <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc($qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="active" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chưa có mã QR<br>Liên hệ Chủ quán / Quản trị viên để thiết lập</span>'}</div>
           ${qrInfo.src?'<button type="button" class="btn g" data-zoomqr="active" style="width:100%;height:36px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>':''}
         </div>
         <div>
@@ -599,7 +599,7 @@ function renderPayBody(tot){
     const qrInfo=getDisplayQr(myBk,tot,transferNote);
     return `${switcher}<div class="qr-card">
       <div>
-        <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}" data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:`<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>`}</div>
+        <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc($qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:`<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>`}</div>
         <div id="qrZoomBtnWrap">${qrInfo.src?`<button type="button" class="btn g" data-zoomqr="${ROLE}" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>`:''}</div>
         <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:6px;cursor:pointer">
           📷 Hoặc tải ảnh QR tĩnh
@@ -630,11 +630,17 @@ function refreshLiveQrPreview(){
   const transferNote=`Ban ${curT} Don ${String(seq).padStart(3,'0')}`;
   const qrInfo=getDisplayQr(bk,tot,transferNote);
   const box=$('#qrPrevBox');
-  if(box)box.innerHTML=qrInfo.src?`<img src="${qrInfo.src}" data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>';
+  if(box)box.innerHTML=qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc($qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>';
   const wrap=$('#qrZoomBtnWrap');
   if(wrap)wrap.innerHTML=qrInfo.src?`<button type="button" class="btn g" data-zoomqr="${ROLE}" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>`:'';
   const hint=$('#qrAutoHint');
   if(hint)hint.innerHTML=qrInfo.isDynamic?`<span style="color:var(--gt);font-weight:600">✓ Đã tạo VietQR tự động điền sẵn ${money(tot)} · ND: ${esc(transferNote)}</span>`:'<span class="muted">Chọn ngân hàng và nhập số tài khoản để mã QR tự động nhận số tiền đơn hàng.</span>';
+}
+function refreshSetQrPreview(rKey){
+  const bk=getBankForRole(rKey);
+  const qi=getDisplayQr(bk,0,SHOP.name);
+  const box=$('#setQrPrev');
+  if(box)box.innerHTML=qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc($qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>';
 }
 function openPayModal(){
   const tot=order.reduce((s,x)=>s+x.p*x.q,0);
@@ -736,8 +742,17 @@ MB.addEventListener('input',e=>{
     const bk=getBankForRole(ROLE);
     if(e.target.id==='bkOwner')bk.bankOwner=e.target.value.slice(0,60);
     if(e.target.id==='bkAcc')bk.bankAcc=e.target.value.slice(0,40);
+    SHOP.activeBank=ROLE==='admin'?'admin':'owner';
     saveShop();touch();
     refreshLiveQrPreview();
+  }else if(e.target.id==='setBkOwner'||e.target.id==='setBkAcc'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const rKey=$('#adbankModalFlag')?'admin':(ROLE==='admin'?'admin':'owner');
+    const bk=getBankForRole(rKey);
+    if(e.target.id==='setBkOwner')bk.bankOwner=e.target.value.slice(0,60);
+    if(e.target.id==='setBkAcc')bk.bankAcc=e.target.value.slice(0,40);
+    saveShop();touch();
+    refreshSetQrPreview(rKey);
   }
 });
 MB.addEventListener('change',e=>{
@@ -752,6 +767,7 @@ MB.addEventListener('change',e=>{
     }else if(!val){
       bk.bankBin='';bk.bankName='';
     }
+    SHOP.activeBank=ROLE==='admin'?'admin':'owner';
     saveShop();touch();
     refreshLiveQrPreview();
     return;
@@ -769,6 +785,7 @@ MB.addEventListener('change',e=>{
       bk.bankBin='';bk.bankName='';
     }
     saveShop();touch();
+    refreshSetQrPreview(rKey);
     return;
   }
   if(e.target.id==='qrFile'&&e.target.files&&e.target.files[0]){
@@ -824,7 +841,7 @@ function openQrZoom(mode){
     <div style="font-size:12px;font-weight:700;color:#286548;letter-spacing:.4px">${esc(SHOP.name.toUpperCase())} · ${esc(roleTag.toUpperCase())}</div>
     ${tot>0?`<div style="font-size:26px;font-weight:700;color:#286548;margin-top:4px">${money(tot)}</div>`:''}
     ${qrInfo.isDynamic&&tot>0?'<div style="display:inline-block;background:#d6ef9e;color:#286548;font-size:12px;font-weight:600;padding:4px 12px;border-radius:99px;margin-top:4px">✓ Quét mã tự động nhận đúng số tiền</div>':''}
-    <div class="qr-zoom-img"><img src="${qrInfo.src}" alt="Mã QR phóng to"></div>
+    <div class="qr-zoom-img"><img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc($qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} alt="Mã QR phóng to"></div>
     <div style="font-size:14px;line-height:1.55;color:#233d32">
       ${bk.bankName?`<div>Ngân hàng: <b>${esc(bk.bankName)}</b></div>`:''}
       ${bk.bankOwner?`<div>Chủ TK: <b>${esc(bk.bankOwner)}</b></div>`:''}
@@ -1295,7 +1312,182 @@ function resolveBankCode(bk){
   return found?found.bin:'';
 }
 function stripAccents(str){
-  return String(str||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^a-zA-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  return String(str||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^a-zA-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+}
+function crc16Ccitt(str){
+  let crc=0xFFFF;
+  for(let i=0;i<str.length;i++){
+    crc^=(str.charCodeAt(i)&0xFF)<<8;
+    for(let j=0;j<8;j++)crc=(crc&0x8000)?(((crc<<1)^0x1021)&0xFFFF):((crc<<1)&0xFFFF);
+  }
+  return crc.toString(16).toUpperCase().padStart(4,'0');
+}
+function emvTlv(tag,val){
+  const s=String(val||'');
+  return tag+String(s.length).padStart(2,'0')+s;
+}
+function buildVietQrPayload(bk,amount,note){
+  if(!bk)return '';
+  const bin=resolveBankCode(bk);
+  const acc=String(bk.bankAcc||'').replace(/[^a-zA-Z0-9]/g,'');
+  if(!bin||!acc)return '';
+  const amt=Math.max(0,Math.round(+amount||0));
+  const cleanNote=stripAccents(note||'').slice(0,50);
+  const benef=emvTlv('00',bin)+emvTlv('01',acc);
+  const mInfo=emvTlv('00','A000000727')+emvTlv('01',benef)+emvTlv('02','QRIBFTTA');
+  const raw=emvTlv('00','01')+
+    emvTlv('01',amt>0?'12':'11')+
+    emvTlv('38',mInfo)+
+    emvTlv('53','704')+
+    (amt>0?emvTlv('54',String(amt)):'')+
+    emvTlv('58','VN')+
+    (cleanNote?emvTlv('62',emvTlv('08',cleanNote)):'')+
+    '6304';
+  return raw+crc16Ccitt(raw);
+}
+const QR_VER_L=[
+  null,
+  [26,7,1,19,0,0,[]],
+  [44,10,1,34,0,0,[6,18]],
+  [70,15,1,55,0,0,[6,22]],
+  [100,20,1,80,0,0,[6,26]],
+  [134,26,1,108,0,0,[6,30]],
+  [172,18,2,68,0,0,[6,34]],
+  [196,20,2,78,0,0,[6,22,38]],
+  [242,24,2,97,0,0,[6,24,42]],
+  [292,30,2,116,0,0,[6,26,46]],
+  [346,18,2,68,2,69,[6,28,50]]
+];
+const QR_FMT_L=[0x77C4,0x72F3,0x7DAA,0x789D,0x662F,0x6318,0x6C41,0x6976];
+const QR_VER_INFO={7:0x07C94,8:0x085BC,9:0x09A99,10:0x0A4D3};
+function makeQrSvgDataUrl(text){
+  if(!text)return '';
+  const bytes=[];
+  for(let i=0;i<text.length;i++)bytes.push(text.charCodeAt(i)&0xFF);
+  let ver=0;
+  for(let v=1;v<=10;v++){
+    const t=QR_VER_L[v];
+    if(bytes.length<=t[2]*t[3]+t[4]*t[5]-(v<=9?2:3)){ver=v;break;}
+  }
+  if(!ver)return '';
+  const EXP=new Uint8Array(512),LOG=new Uint8Array(256);
+  let x=1;
+  for(let i=0;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&0x100)x^=0x11D;}
+  for(let i=255;i<512;i++)EXP[i]=EXP[i-255];
+  const gfMul=(a,b)=>(a===0||b===0)?0:EXP[LOG[a]+LOG[b]];
+  const rsEnc=(data,nsym)=>{
+    let g=[1];
+    for(let i=0;i<nsym;i++){
+      const ng=new Array(g.length+1).fill(0);
+      for(let j=0;j<g.length;j++){ng[j]^=g[j];ng[j+1]^=gfMul(g[j],EXP[i]);}
+      g=ng;
+    }
+    const res=data.concat(new Array(nsym).fill(0));
+    for(let i=0;i<data.length;i++){
+      const c=res[i];
+      if(c!==0)for(let j=0;j<g.length;j++)res[i+j]^=gfMul(g[j],c);
+    }
+    return res.slice(data.length);
+  };
+  const [,ecCw,b1,d1,b2,d2,align]=QR_VER_L[ver];
+  const dataCap=b1*d1+b2*d2;
+  const bits=[];
+  const pushB=(val,n)=>{for(let i=n-1;i>=0;i--)bits.push((val>>i)&1);};
+  pushB(4,4);
+  pushB(bytes.length,ver<=9?8:16);
+  for(const b of bytes)pushB(b,8);
+  pushB(0,Math.min(4,dataCap*8-bits.length));
+  while(bits.length%8!==0)bits.push(0);
+  const cw=[];
+  for(let i=0;i<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];cw.push(v);}
+  let pi=0;
+  while(cw.length<dataCap){cw.push(pi&1?0x11:0xEC);pi++;}
+  const bD=[],bE=[];
+  let pos=0;
+  for(let i=0;i<b1;i++){const blk=cw.slice(pos,pos+d1);pos+=d1;bD.push(blk);bE.push(rsEnc(blk,ecCw));}
+  for(let i=0;i<b2;i++){const blk=cw.slice(pos,pos+d2);pos+=d2;bD.push(blk);bE.push(rsEnc(blk,ecCw));}
+  const finalCw=[];
+  for(let i=0;i<Math.max(d1,d2);i++)for(const blk of bD)if(i<blk.length)finalCw.push(blk[i]);
+  for(let i=0;i<ecCw;i++)for(const blk of bE)finalCw.push(blk[i]);
+  const size=ver*4+17;
+  const mat=Array.from({length:size},()=>new Uint8Array(size));
+  const func=Array.from({length:size},()=>new Uint8Array(size));
+  const setF=(r,c,v)=>{mat[r][c]=v?1:0;func[r][c]=1;};
+  const finder=(r0,c0)=>{
+    for(let dr=-1;dr<=7;dr++)for(let dc=-1;dc<=7;dc++){
+      const r=r0+dr,c=c0+dc;
+      if(r>=0&&r<size&&c>=0&&c<size){
+        const out=(dr>=0&&dr<=6&&dc>=0&&dc<=6)&&(dr===0||dr===6||dc===0||dc===6);
+        const inn=(dr>=2&&dr<=4&&dc>=2&&dc<=4);
+        setF(r,c,out||inn);
+      }
+    }
+  };
+  finder(0,0);finder(0,size-7);finder(size-7,0);
+  for(const r0 of align)for(const c0 of align){
+    if(!func[r0][c0])for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++)setF(r0+dr,c0+dc,Math.max(Math.abs(dr),Math.abs(dc))!==1);
+  }
+  for(let i=8;i<size-8;i++){if(!func[6][i])setF(6,i,i%2===0);if(!func[i][6])setF(i,6,i%2===0);}
+  setF(size-8,8,1);
+  for(let i=0;i<9;i++){if(!func[8][i])setF(8,i,0);if(!func[i][8])setF(i,8,0);}
+  for(let i=0;i<8;i++){if(!func[8][size-1-i])setF(8,size-1-i,0);if(!func[size-1-i][8])setF(size-1-i,8,0);}
+  if(ver>=7){
+    const vb=QR_VER_INFO[ver];
+    for(let i=0;i<18;i++){const bit=(vb>>i)&1;setF(Math.floor(i/3),size-11+(i%3),bit);setF(size-11+(i%3),Math.floor(i/3),bit);}
+  }
+  const dBits=[];
+  for(const b of finalCw)for(let i=7;i>=0;i--)dBits.push((b>>i)&1);
+  let bi=0,up=true,col=size-1;
+  while(col>0){
+    if(col===6)col--;
+    for(let i=0;i<size;i++){
+      const r=up?(size-1-i):i;
+      for(const dc of [0,-1]){
+        const c=col+dc;
+        if(!func[r][c]){mat[r][c]=bi<dBits.length?dBits[bi]:0;bi++;}
+      }
+    }
+    up=!up;col-=2;
+  }
+  const maskFn=[
+    (r,c)=>(r+c)%2===0,
+    (r,c)=>r%2===0,
+    (r,c)=>c%3===0,
+    (r,c)=>(r+c)%3===0,
+    (r,c)=>(Math.floor(r/2)+Math.floor(c/3))%2===0,
+    (r,c)=>((r*c)%2+(r*c)%3)===0,
+    (r,c)=>(((r*c)%2+(r*c)%3)%2)===0,
+    (r,c)=>(((r+c)%2+(r*c)%3)%2)===0
+  ];
+  let bestG=null,bestScore=1e9;
+  for(let m=0;m<8;m++){
+    const g=mat.map(row=>Uint8Array.from(row));
+    for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(!func[r][c]&&maskFn[m](r,c))g[r][c]^=1;
+    const fv=QR_FMT_L[m];
+    for(let i=0;i<15;i++){
+      const bit=(fv>>(14-i))&1;
+      if(i<6)g[8][i]=bit;else if(i===6)g[8][7]=bit;else if(i===7)g[8][8]=bit;else if(i===8)g[7][8]=bit;else g[14-i][8]=bit;
+      if(i<7)g[size-1-i][8]=bit;else g[8][size-15+i]=bit;
+    }
+    g[size-8][8]=1;
+    let sc=0,dark=0;
+    for(let r=0;r<size;r++){
+      let run=1;
+      for(let c=0;c<size;c++){
+        dark+=g[r][c];
+        if(c>0){if(g[r][c]===g[r][c-1]){run++;if(run===5)sc+=3;else if(run>5)sc++;}else run=1;}
+        if(r<size-1&&c<size-1){const s=g[r][c]+g[r+1][c]+g[r][c+1]+g[r+1][c+1];if(s===0||s===4)sc+=3;}
+      }
+    }
+    for(let c=0;c<size;c++){let run=1;for(let r=1;r<size;r++){if(g[r][c]===g[r-1][c]){run++;if(run===5)sc+=3;else if(run>5)sc++;}else run=1;}}
+    sc+=Math.floor(Math.abs(dark*100/(size*size)-50)/5)*10;
+    if(sc<bestScore){bestScore=sc;bestG=g;}
+  }
+  const q=4,full=size+q*2;
+  let rects='';
+  for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(bestG[r][c])rects+=`<rect x="${c+q}" y="${r+q}" width="1" height="1"/>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${full} ${full}" shape-rendering="crispEdges"><rect width="${full}" height="${full}" fill="#fff"/><g fill="#111">${rects}</g></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 function buildVietQrUrl(bk,amount,note){
   if(!bk)return '';
@@ -1310,11 +1502,14 @@ function buildVietQrUrl(bk,amount,note){
   return url;
 }
 function getDisplayQr(bk,amount,note){
-  if(!bk)return{src:'',isDynamic:false};
-  const dyn=buildVietQrUrl(bk,amount,note);
-  if(dyn)return{src:dyn,isDynamic:true};
-  if(bk.bankQr)return{src:bk.bankQr,isDynamic:false};
-  return{src:'',isDynamic:false};
+  if(!bk)return{src:'',fallback:'',isDynamic:false};
+  const payload=buildVietQrPayload(bk,amount,note);
+  const localSvg=payload?makeQrSvgDataUrl(payload):'';
+  const dynUrl=buildVietQrUrl(bk,amount,note);
+  if(dynUrl&&localSvg)return{src:dynUrl,fallback:localSvg,isDynamic:true};
+  if(localSvg)return{src:localSvg,fallback:'',isDynamic:true};
+  if(bk.bankQr)return{src:bk.bankQr,fallback:'',isDynamic:false};
+  return{src:'',fallback:'',isDynamic:false};
 }
 function bankOptionsHtml(bk){
   const curBin=resolveBankCode(bk);
@@ -1364,7 +1559,6 @@ const tmpPw=()=>{const al='abcdefghjkmnpqrstuvwxyz23456789';try{return [...crypt
 const ROLEN={owner:'Chủ quán',staff:'Nhân viên',admin:'Quản trị viên'},canMan=a=>ROLE==='admin'||(ROLE==='owner'&&a.role==='staff');
 function openSettings(){
   if(ROLE==='staff'||!CUR)return toast('Chỉ Chủ quán hoặc Quản trị viên mới vào được Cài đặt quán');
-  if(CUR.user==='demo')return toast('Đang ở chế độ thử · hãy tạo tài khoản quản trị viên trước');
   const adm=ROLE==='admin';
   openM(`<h3>Cài đặt quán</h3><label for="sn">Tên quán</label><input id="sn" maxlength="40" value="${esc(SHOP.name)}"><label for="stg">Khẩu hiệu (hiện dưới tên quán ở thanh trên)</label><input id="stg" maxlength="60" value="${esc(SHOP.tag)}"><div class="acts" style="margin-top:12px"><button class="btn d" id="shsave">Lưu tên quán</button></div>
   <h3 style="margin-top:24px">${adm?'Tài khoản ngân hàng &amp; Mã QR (Quản trị viên)':'Tài khoản ngân hàng &amp; Mã QR (Chủ quán)'}</h3>
@@ -1374,7 +1568,7 @@ function openSettings(){
     const bk=getBankForRole(rKey);
     return `<div class="qr-card" style="margin-top:8px">
       <div>
-        ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}" data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="${rKey}" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
+        ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc($qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="${rKey}" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
         <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">
           📷 Chọn ảnh mã QR
           <input type="file" id="setQrFile" data-bkrole="${rKey}" accept="image/*" hidden>
@@ -1458,7 +1652,7 @@ function openAdminBankModal(){
   <p class="muted">Thiết lập thông tin ngân hàng riêng cho <b>Quản trị viên</b>. Dữ liệu này độc lập hoàn toàn với tài khoản của Chủ quán.</p>
   <div class="qr-card" style="margin-top:12px">
     <div>
-      ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}" data-zoomqr="admin" title="Bấm để phóng to mã QR" alt="Mã QR Quản trị viên">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="admin" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
+      ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc($qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="admin" title="Bấm để phóng to mã QR" alt="Mã QR Quản trị viên">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="admin" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
       <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">
         📷 Chọn ảnh QR Quản trị viên
         <input type="file" id="setQrFile" data-bkrole="admin" accept="image/*" hidden>
