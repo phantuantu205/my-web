@@ -576,7 +576,7 @@ function renderPayBody(tot){
       const qrInfo=getDisplayQr(curBk,tot,transferNote);
       return `${switcher}<div class="qr-card">
         <div>
-          <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc($qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="active" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chưa có mã QR<br>Liên hệ Chủ quán / Quản trị viên để thiết lập</span>'}</div>
+          <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc(qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="active" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chưa có mã QR<br>Liên hệ Chủ quán / Quản trị viên để thiết lập</span>'}</div>
           ${qrInfo.src?'<button type="button" class="btn g" data-zoomqr="active" style="width:100%;height:36px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>':''}
         </div>
         <div>
@@ -599,7 +599,7 @@ function renderPayBody(tot){
     const qrInfo=getDisplayQr(myBk,tot,transferNote);
     return `${switcher}<div class="qr-card">
       <div>
-        <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc($qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:`<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>`}</div>
+        <div class="qr-preview" id="qrPrevBox">${qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc(qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:`<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>`}</div>
         <div id="qrZoomBtnWrap">${qrInfo.src?`<button type="button" class="btn g" data-zoomqr="${ROLE}" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>`:''}</div>
         <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:6px;cursor:pointer">
           📷 Hoặc tải ảnh QR tĩnh
@@ -630,7 +630,7 @@ function refreshLiveQrPreview(){
   const transferNote=`Ban ${curT} Don ${String(seq).padStart(3,'0')}`;
   const qrInfo=getDisplayQr(bk,tot,transferNote);
   const box=$('#qrPrevBox');
-  if(box)box.innerHTML=qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc($qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>';
+  if(box)box.innerHTML=qrInfo.src?`<img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc(qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${ROLE}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo QR kèm số tiền</span>';
   const wrap=$('#qrZoomBtnWrap');
   if(wrap)wrap.innerHTML=qrInfo.src?`<button type="button" class="btn g" data-zoomqr="${ROLE}" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>`:'';
   const hint=$('#qrAutoHint');
@@ -640,7 +640,7 @@ function refreshSetQrPreview(rKey){
   const bk=getBankForRole(rKey);
   const qi=getDisplayQr(bk,0,SHOP.name);
   const box=$('#setQrPrev');
-  if(box)box.innerHTML=qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc($qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>';
+  if(box)box.innerHTML=qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc(qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>';
 }
 function openPayModal(){
   const tot=order.reduce((s,x)=>s+x.p*x.q,0);
@@ -841,7 +841,7 @@ function openQrZoom(mode){
     <div style="font-size:12px;font-weight:700;color:#286548;letter-spacing:.4px">${esc(SHOP.name.toUpperCase())} · ${esc(roleTag.toUpperCase())}</div>
     ${tot>0?`<div style="font-size:26px;font-weight:700;color:#286548;margin-top:4px">${money(tot)}</div>`:''}
     ${qrInfo.isDynamic&&tot>0?'<div style="display:inline-block;background:#d6ef9e;color:#286548;font-size:12px;font-weight:600;padding:4px 12px;border-radius:99px;margin-top:4px">✓ Quét mã tự động nhận đúng số tiền</div>':''}
-    <div class="qr-zoom-img"><img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc($qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} alt="Mã QR phóng to"></div>
+    <div class="qr-zoom-img"><img src="${qrInfo.src}"${qrInfo.fallback?` data-fb="${esc(qrInfo.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} alt="Mã QR phóng to"></div>
     <div style="font-size:14px;line-height:1.55;color:#233d32">
       ${bk.bankName?`<div>Ngân hàng: <b>${esc(bk.bankName)}</b></div>`:''}
       ${bk.bankOwner?`<div>Chủ TK: <b>${esc(bk.bankOwner)}</b></div>`:''}
@@ -1568,7 +1568,7 @@ function openSettings(){
     const bk=getBankForRole(rKey);
     return `<div class="qr-card" style="margin-top:8px">
       <div>
-        ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc($qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="${rKey}" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
+        ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc(qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="${rKey}" title="Bấm để phóng to mã QR" alt="Mã QR ngân hàng">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="${rKey}" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
         <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">
           📷 Chọn ảnh mã QR
           <input type="file" id="setQrFile" data-bkrole="${rKey}" accept="image/*" hidden>
@@ -1652,7 +1652,7 @@ function openAdminBankModal(){
   <p class="muted">Thiết lập thông tin ngân hàng riêng cho <b>Quản trị viên</b>. Dữ liệu này độc lập hoàn toàn với tài khoản của Chủ quán.</p>
   <div class="qr-card" style="margin-top:12px">
     <div>
-      ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc($qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="admin" title="Bấm để phóng to mã QR" alt="Mã QR Quản trị viên">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="admin" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
+      ${(()=>{const qi=getDisplayQr(bk,0,SHOP.name);return `<div class="qr-preview" id="setQrPrev">${qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc(qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="admin" title="Bấm để phóng to mã QR" alt="Mã QR Quản trị viên">`:'<span>Chọn ngân hàng &amp; nhập STK để tự tạo VietQR</span>'}</div>${qi.src?`<button type="button" class="btn g" data-zoomqr="admin" style="width:100%;height:32px;font-size:12px;padding:0 10px;margin-top:6px">🔍 Phóng to mã QR</button>`:''}`;})()}
       <label class="btn o" style="height:34px;font-size:12px;padding:0 10px;display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">
         📷 Chọn ảnh QR Quản trị viên
         <input type="file" id="setQrFile" data-bkrole="admin" accept="image/*" hidden>
