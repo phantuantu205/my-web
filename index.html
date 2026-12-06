@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_code = '''<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="utf-8">
@@ -571,7 +571,12 @@ $('#simr').onclick=()=>{SIM=0;tick();scan('quiet');toast('Đã quay về ngày t
 
 /* ===== tài khoản + tên quán ===== */
 let NOTES={},ORDERS=[],SHEET=null,DIRTY=new Set(),FT=null,FLYING=null;
-let GEM_KEY='',GEM_MODEL='gemini-2.5-flash';
+let GEM_KEY='',GEM_MODEL='gemini-4-hydrogen';
+const GEM_MODELS=[
+  {id:'gemini-4-hydrogen',name:'Gemini 4 Hydrogen (Nhanh, mặc định)'},
+  {id:'gemini-4-hydrogen-thinking',name:'Gemini 4 Hydrogen Thinking (Suy luận từng bước)'},
+  {id:'gemini-4-carbon',name:'Gemini 4 Carbon (Phân tích chuyên sâu)'}
+];
 let ACC=[],SHOP={name:'Nguyên Lãng',tag:'Cà phê & những ngày xanh'},CUR=null,FAIL=0,LOCK=0;
 try{
   const a=JSON.parse(localStorage.getItem('nl_acc')||'[]');
@@ -579,7 +584,9 @@ try{
   const sh=JSON.parse(localStorage.getItem('nl_shop')||'null');
   if(sh&&sh.name)SHOP={name:String(sh.name).slice(0,40),tag:String(sh.tag||'').slice(0,60)};
   const gk=localStorage.getItem('nl_gem_key')||'';if(gk)GEM_KEY=gk;
-  const gm=localStorage.getItem('nl_gem_model')||'';if(gm)GEM_MODEL=gm;
+  const gm=localStorage.getItem('nl_gem_model')||'';
+  if(gm&&GEM_MODELS.some(m=>m.id===gm))GEM_MODEL=gm;
+  else{GEM_MODEL='gemini-4-hydrogen';localStorage.setItem('nl_gem_model',GEM_MODEL)}
 }catch(e){}
 const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(e){}},saveShop=()=>{try{localStorage.setItem('nl_shop',JSON.stringify(SHOP))}catch(e){}};
 async function hashPw(p,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of s+':'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
@@ -592,10 +599,10 @@ $('#firstbtn').onclick=()=>openM(`<h3>Tạo tài khoản chủ quán</h3><label 
 function openSettings(){
   if(ROLE!=='owner')return toast('Chỉ Chủ quán mới vào được Cài đặt quán');
   openM(`<h3>Cài đặt quán</h3><label for="sn">Tên quán</label><input id="sn" maxlength="40" value="${esc(SHOP.name)}"><label for="stg">Khẩu hiệu (hiện dưới tên quán ở thanh trên)</label><input id="stg" maxlength="60" value="${esc(SHOP.tag)}"><div class="acts" style="margin-top:12px"><button class="btn d" id="shsave">Lưu tên quán</button></div>
-  <h3 style="margin-top:24px">Cấu hình Gemini AI</h3>
+  <h3 style="margin-top:24px">Cấu hình Gemini AI (Thế hệ 4 mới nhất)</h3>
   <label for="gkey">Gemini API Key (Google AI Studio)</label><input id="gkey" type="password" placeholder="AIzaSy..." value="${esc(GEM_KEY)}">
-  <label for="gmod">Mô hình Gemini</label><select id="gmod"><option value="gemini-2.5-flash"${GEM_MODEL==='gemini-2.5-flash'?' selected':''}>Gemini 2.5 Flash (Nhanh, mặc định)</option><option value="gemini-2.5-pro"${GEM_MODEL==='gemini-2.5-pro'?' selected':''}>Gemini 2.5 Pro (Phân tích sâu)</option></select>
-  <small>Lưu cục bộ trên trình duyệt để dùng Trợ lý Gemini phân tích kho và gợi ý công thức.</small>
+  <label for="gmod">Mô hình Gemini</label><select id="gmod">${GEM_MODELS.map(m=>`<option value="${m.id}"${GEM_MODEL===m.id?' selected':''}>${m.name}</option>`).join('')}</select>
+  <small>Sử dụng các mô hình Gemini 4 hiện hành (4 Hydrogen, 4 Hydrogen Thinking, 4 Carbon).</small>
   <div class="acts" style="margin-top:12px"><button class="btn d" id="gemsave">Lưu cấu hình Gemini</button></div>
   <h3 style="margin-top:24px">Tài khoản</h3><div id="acl"></div>
   <label style="margin-top:16px">Tạo tài khoản mới</label><div class="nw" style="padding-top:2px"><div><label for="an">Họ tên</label><input id="an" maxlength="40"></div><div><label for="au">Tên đăng nhập</label><input id="au" maxlength="30" autocomplete="off"></div><div><label for="ap">Mật khẩu</label><input id="ap" type="password" autocomplete="new-password"></div><div><label for="ap2">Nhập lại mật khẩu</label><input id="ap2" type="password" autocomplete="new-password"></div><div><label for="ar">Vai trò</label><select id="ar"><option value="staff">Nhân viên</option><option value="owner">Chủ quán (toàn quyền)</option></select></div></div>
@@ -607,7 +614,7 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
     if(!s)return toast('Vui lòng nhập tên quán');const er=chkAcc(n,u,p,p2);if(er)return toast(er);
     SHOP.name=s.slice(0,40);saveShop();applyShop();await mkAcc(n,u,p,'owner');CUR=ACC.find(a=>a.user===u);closeM();drawLogin();toast('Đã tạo tài khoản chủ quán · chào '+n);enter('owner')}
   else if(b.id==='shsave'&&ROLE==='owner'){const n=$('#sn').value.trim();if(!n)return toast('Tên quán không được để trống');SHOP={name:n.slice(0,40),tag:$('#stg').value.trim().slice(0,60)};saveShop();applyShop();touch();toast('Đã đổi tên quán thành “'+SHOP.name+'”')}
-  else if(b.id==='gemsave'&&ROLE==='owner'){GEM_KEY=$('#gkey').value.trim();GEM_MODEL=$('#gmod').value;try{localStorage.setItem('nl_gem_key',GEM_KEY);localStorage.setItem('nl_gem_model',GEM_MODEL)}catch(_){}toast('Đã lưu cấu hình Gemini AI')}
+  else if(b.id==='gemsave'&&ROLE==='owner'){GEM_KEY=$('#gkey').value.trim();GEM_MODEL=$('#gmod').value;try{localStorage.setItem('nl_gem_key',GEM_KEY);localStorage.setItem('nl_gem_model',GEM_MODEL)}catch(_){}toast('Đã lưu cấu hình Gemini ('+GEM_MODEL+')')}
   else if(b.id==='acadd'&&ROLE==='owner'){const n=$('#an').value.trim(),u=$('#au').value.trim().toLowerCase(),r=$('#ar').value,p=$('#ap').value,er=chkAcc(n,u,p,$('#ap2').value);
     if(er)return toast(er);if(r==='staff'&&!ACC.some(a=>a.role==='owner'))return toast('Hãy tạo ít nhất một tài khoản chủ quán trước');
     await mkAcc(n,u,p,r);['#an','#au','#ap','#ap2'].forEach(x=>$(x).value='');drawAcc();toast('Đã tạo tài khoản '+(r==='owner'?'chủ quán ':'nhân viên ')+n)}
@@ -627,10 +634,9 @@ MB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.q!==undefined){const t=$('#nt'),q=QN[+b.dataset.q],c=t.value.trim();if(!c)t.value=q;else if(!c.toLowerCase().includes(q.toLowerCase()))t.value=c.replace(/[,.;]\s*$/,'')+', '+q.toLowerCase()}
   else if(b.id==='nsave'||b.id==='nclr'){const v=b.id==='nclr'?'':$('#nt').value.trim().slice(0,300);if(v)NOTES[curT]=v;else delete NOTES[curT];closeM();showNote();touch('Ban');toast(v?'Đã lưu ghi chú cho Bàn '+curT:'Đã xóa ghi chú của Bàn '+curT)}});
 
-/* ===== Tích hợp Google Gemini AI ===== */
-async function askGemini(prompt,sys){
-  if(!GEM_KEY)throw new Error('Chưa nhập Gemini API Key. Vui lòng vào Cài đặt quán (hoặc nhập trực tiếp trong cửa sổ Trợ lý Gemini) để thêm API Key.');
-  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEM_MODEL)}:generateContent?key=${encodeURIComponent(GEM_KEY)}`;
+/* ===== Tích hợp Google Gemini 4 AI ===== */
+async function callGeminiModel(modelId,prompt,sys){
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(GEM_KEY)}`;
   const body={contents:[{role:'user',parts:[{text:prompt}]}]};
   if(sys)body.systemInstruction={parts:[{text:sys}]};
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -639,6 +645,22 @@ async function askGemini(prompt,sys){
   const txt=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
   if(!txt)throw new Error('Gemini không trả về nội dung');
   return txt.trim();
+}
+async function askGemini(prompt,sys){
+  if(!GEM_KEY)throw new Error('Chưa nhập Gemini API Key. Vui lòng vào Cài đặt quán (hoặc nhập trực tiếp trong cửa sổ Trợ lý Gemini) để thêm API Key.');
+  const fallbacks=[GEM_MODEL,...GEM_MODELS.map(m=>m.id).filter(id=>id!==GEM_MODEL)];
+  let lastErr=null;
+  for(const m of fallbacks){
+    try{
+      const ans=await callGeminiModel(m,prompt,sys);
+      if(m!==GEM_MODEL){GEM_MODEL=m;try{localStorage.setItem('nl_gem_model',m)}catch(_){}}
+      return ans;
+    }catch(e){
+      lastErr=e;
+      if(/API key|quota|429|403/i.test(e.message))throw e;
+    }
+  }
+  throw lastErr||new Error('Không thể kết nối các mô hình Gemini 4');
 }
 function shopContext(){
   return JSON.stringify({
@@ -650,8 +672,9 @@ function shopContext(){
   });
 }
 function openGemini(){
+  const curModelName=(GEM_MODELS.find(m=>m.id===GEM_MODEL)||{name:GEM_MODEL}).name;
   openM(`<h3>✦ Trợ lý Gemini · ${esc(SHOP.name)}</h3>
-  <p class="muted">Phân tích kho nguyên liệu, cảnh báo cận date, tóm tắt doanh thu và đề xuất nhập hàng bằng Google Gemini.</p>
+  <p class="muted">Đang dùng: <b>${esc(curModelName)}</b> · Phân tích kho, cảnh báo cận date, tóm tắt doanh thu &amp; đề xuất nhập hàng.</p>
   ${!GEM_KEY?`<div style="background:var(--amber);color:var(--amberT);padding:10px 12px;border-radius:10px;margin-top:10px;font-size:13px">
     <b>Chưa có Gemini API Key:</b> Dán API Key từ Google AI Studio bên dưới để kích hoạt.
     <div style="display:flex;gap:8px;margin-top:8px"><input id="qgemkey" type="password" placeholder="AIzaSy..." style="height:38px"><button class="btn d" id="qgemsave" style="height:38px;padding:0 14px;font-size:13px;white-space:nowrap">Lưu Key</button></div>
@@ -701,7 +724,6 @@ function drawGs(){$('#gsbtn').textContent=SHEET?'Google Sheet ✓':'Thêm Google
 
 async function gs(tool,input){
   if(!SHEET)throw new Error('Chưa cấu hình Google Sheet');
-  /* Chế độ 1: Kết nối qua Google Apps Script Web App URL */
   if(SHEET.url){
     const res=await fetch(SHEET.url,{
       method:'POST',
@@ -712,7 +734,6 @@ async function gs(tool,input){
     if(data.error)throw new Error(data.error);
     return {payload:data};
   }
-  /* Chế độ 2: Kết nối trực tiếp Google Sheets API v4 bằng Link/ID + Access Token */
   if(!SHEET.token)throw new Error('Cần nhập Google Apps Script Web App URL hoặc Google OAuth Access Token để ghi trực tiếp vào Google Sheet.');
   const base=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SHEET.id)}`;
   const hdr={'Authorization':'Bearer '+SHEET.token,'Content-Type':'application/json'};
@@ -855,4 +876,8 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||
 drawCats();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');tick();applyShop();drawLogin();
 </script>
 </body>
-</html>
+</html>'''
+
+with open("Quan_ly_kho_quan_ca_phe_gemini4.html", "w", encoding="utf-8") as f:
+    f.write(html_code)
+print("Saved successfully")
