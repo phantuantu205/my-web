@@ -14,7 +14,7 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 [hidden]{display:none!important}
 /* login */
@@ -44,11 +44,11 @@ button{cursor:pointer;border:0;background:none}
 .demo button.own{border-color:var(--g)}
 .hint{text-align:center;color:var(--mut);font-weight:600;font-size:13px;margin-top:22px}
 /* app */
-header.nav{background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:24px;padding:16px 32px;flex-wrap:wrap}
+header.nav{background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:16px 32px;flex-wrap:wrap}
 .nav .lg{font-weight:700;font-size:25px;color:var(--gt);line-height:1.1}
 .nav .lg small{display:block;font-size:9px;font-weight:600;color:var(--mut);letter-spacing:.3px;margin-top:4px}
-.tabs{display:flex;gap:14px;margin:0 auto}
-.tabs button{height:44px;padding:0 24px;border-radius:12px;font-weight:600;font-size:15px;background:var(--card)}
+.tabs{display:flex;gap:12px;margin:0 auto}
+.tabs button{height:44px;padding:0 22px;border-radius:12px;font-weight:600;font-size:15px;background:var(--card)}
 .tabs button.on{background:var(--g);color:#fff}
 .who{text-align:right}.who b{display:block;font-size:14px}.who span{font-size:12px;color:var(--mut)}
 .title{display:flex;align-items:center;gap:16px;padding:20px 32px;flex-wrap:wrap}
@@ -116,8 +116,9 @@ main{padding:0 32px 24px}
 .alert b{display:block;font-size:17px}.alert span{font-size:13px}
 .leg{color:var(--mut);font-size:14px;align-self:center;flex:1}
 .soon{padding:80px 20px;text-align:center}
-#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--g);color:#fff;padding:14px 22px;border-radius:12px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:9;max-width:90vw;text-align:center}
-.out{height:40px;padding:0 18px;border:1px solid var(--line);border-radius:12px;font-weight:600;font-size:14px;color:var(--pinkT);background:var(--card)}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--g);color:#fff;padding:14px 22px;border-radius:12px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:30;max-width:90vw;text-align:center}
+.out{height:40px;padding:0 14px;border:1px solid var(--line);border-radius:12px;font-weight:600;font-size:13px;color:var(--pinkT);background:var(--card)}
+.out.gem{color:var(--gt);border-color:var(--g);background:var(--soft)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:24px}.stat{background:var(--card);border-radius:16px;padding:18px 24px;display:flex;flex-direction:column;gap:6px}.stat span{font-size:11px;font-weight:600;color:var(--mut)}.stat b{font-size:28px;color:var(--gt)}.stat small{font-size:12px;color:var(--mut)}.stat.dk{background:#286548}.stat.dk span{color:#d6ef9e}.stat.dk b,.stat.dk small{color:#fff}.stat.am{background:var(--amber)}
 .two{display:grid;grid-template-columns:1.46fr 1fr;gap:24px}
 .tr.rc{grid-template-columns:2fr 1fr 1.3fr;min-width:0;border-radius:0;background:none;border-bottom:1px solid var(--line);margin:0;padding:12px 16px}.tr.th.rc{background:var(--bg);border:0;border-radius:8px;height:38px;padding:0 16px;margin-bottom:4px}.rc em{font-style:normal;color:var(--amberT);font-weight:600}
@@ -130,13 +131,13 @@ main{padding:0 32px 24px}
 @media(max-width:1000px){.pos{grid-template-columns:1fr 1fr}.pos>:last-child{grid-column:1/-1}.tabs{order:3;width:100%;margin:0;justify-content:center}.who{margin-left:auto}}
 @media(max-width:760px){#login{grid-template-columns:1fr}.brand{padding:32px 24px}.brand h1{font-size:32px}.brand svg{display:none}.brand .acc{margin:28px 0 20px}.pos{grid-template-columns:1fr}header.nav,.title,main,.bar{padding-left:16px;padding-right:16px}.search{margin-left:0;flex:1}.btn{flex:1 1 45%;padding:0 12px}.bar .sp{display:none}.tabs button{padding:0 14px}}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
-.mb{background:var(--card);border-radius:16px;padding:24px;width:min(580px,100%);max-height:90vh;overflow:auto}
+.mb{background:var(--card);border-radius:16px;padding:24px;width:min(620px,100%);max-height:90vh;overflow:auto}
 .mb h3{font-size:22px;margin:0 0 12px}.mb p{margin:0}.mb label{display:block;font-weight:600;font-size:13px;margin:12px 0 6px}
 .mb input,.mb select{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;outline:0}
 .mb input:focus,.mb select:focus{border-color:var(--g)}
 .mb .rr{display:grid;grid-template-columns:1fr 84px 34px 28px;gap:8px;margin-bottom:8px;align-items:center}
 .mb .nw{background:var(--soft);border-radius:10px;padding:4px 10px 12px;margin-bottom:10px;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
-.mb .acts{display:flex;gap:12px;justify-content:flex-end;margin-top:20px}.mb .acts .btn{height:44px;padding:0 24px;font-size:15px}
+.mb .acts{display:flex;gap:12px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}.mb .acts .btn{height:44px;padding:0 20px;font-size:15px}
 .mb small{color:var(--mut);font-size:12px}
 .tg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0 6px;max-height:210px;overflow:auto}
 .tg button{height:40px;border-radius:10px;background:var(--chip);font-weight:600;font-size:13px}
@@ -148,6 +149,8 @@ main{padding:0 32px 24px}
 @media(max-width:760px){.mb .nw{grid-template-columns:1fr}.tg{grid-template-columns:repeat(4,1fr)}}
 .cl{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}.cl small{color:var(--mut);white-space:nowrap}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}.dot.ok{background:#5fa36f}.dot.warn{background:#e0a030}.dot.bad{background:#c45a52}
+.ai-box{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;font-size:13px;line-height:1.55;white-space:pre-wrap}
+.codebox{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.4 monospace;max-height:180px;overflow:auto;white-space:pre;margin-top:8px}
 </style>
 </head>
 <body>
@@ -194,7 +197,11 @@ main{padding:0 32px 24px}
       <button data-v="pos" class="on">Bán hàng</button><button data-v="kho">Kho nguyên liệu</button><button data-v="bao">Báo cáo</button>
     </nav>
     <div class="who"><b id="who">Thu ngân · Thư</b><span id="shift"></span></div>
-    <span id="gs" class="muted" style="font-size:12px"></span><button class="out" id="setbtn" hidden>Cài đặt quán</button><button class="out" id="gsbtn" hidden>Thêm Google Sheet</button><button class="out" id="logout">Đăng xuất</button>
+    <span id="gs" class="muted" style="font-size:12px"></span>
+    <button class="out gem" id="gembtn">✦ Trợ lý Gemini</button>
+    <button class="out" id="setbtn" hidden>Cài đặt quán</button>
+    <button class="out" id="gsbtn" hidden>Thêm Google Sheet</button>
+    <button class="out" id="logout">Đăng xuất</button>
   </header>
 
   <div id="v-pos">
@@ -261,7 +268,7 @@ main{padding:0 32px 24px}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const money=n=>n.toLocaleString('vi-VN')+' đ',num=x=>(Math.round(x*100)/100).toLocaleString('vi-VN');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200)};
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3400)};
 
 /* ===== trạng thái chung ===== */
 let ROLE='staff',SH='Ca chiều',SHF={n:0,rev:0,used:{},req:[]},REPORTS=[],editing=false,fk='all',tOpen=false,GN=0,LN=5,DR=[];
@@ -413,9 +420,10 @@ MB.addEventListener('change',e=>{const t=e.target,k=t.dataset.k,f=t.dataset.f;
   if(k!==undefined&&(f==='g'||f==='u')){DR[k][f]=t.value;if(f==='g'&&t.value==='__new'&&DR[k].u===undefined)Object.assign(DR[k],{name:'',u:'g',qty:1000,d:addDays(180)});drawRR();return}
   if(t.id==='ig')$('#iu').textContent=GRP[t.value].eu[0]});
 
-/* thêm món mới (chủ quán) */
+/* thêm món mới (chủ quán) + gợi ý từ Gemini */
 $('#newdish').onclick=()=>{if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được thêm món mới');
-  openM(`<h3>Thêm món mới</h3><label for="dn">Tên món</label><input id="dn" placeholder="Ví dụ: Cà phê muối">
+  openM(`<h3>Thêm món mới</h3><label for="dn">Tên món</label>
+  <div style="display:flex;gap:8px"><input id="dn" placeholder="Ví dụ: Cà phê muối" style="flex:1"><button class="btn g" id="gemrec" type="button" style="height:42px;padding:0 14px;font-size:13px;white-space:nowrap">✦ Gemini gợi ý công thức</button></div>
   <label for="dc">Danh mục</label><select id="dc">${CATS.map((c,k)=>`<option value="${k}"${k===cat?' selected':''}>${c[1]}</option>`).join('')}</select>
   <label for="dp">Giá size M (đ) · size S −5k, size L +5k</label><input id="dp" type="number" min="1000" step="1000" value="35000">
   <label>Công thức cho 1 ly size M</label><div id="rr"></div>
@@ -561,11 +569,18 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();sc
 $('#sim').onclick=()=>{SIM++;tick();scan('tick');toast('Demo: đã tua sang ngày '+dstr())};
 $('#simr').onclick=()=>{SIM=0;tick();scan('quiet');toast('Đã quay về ngày thực '+dstr())};
 
-/* ===== Google Sheet của chủ quán ===== */
-let NOTES={},ORDERS=[],SHEET=null,DIRTY=new Set(),FT=null,FLYING=null,MCPNS=null;
 /* ===== tài khoản + tên quán ===== */
+let NOTES={},ORDERS=[],SHEET=null,DIRTY=new Set(),FT=null,FLYING=null;
+let GEM_KEY='',GEM_MODEL='gemini-2.5-flash';
 let ACC=[],SHOP={name:'Nguyên Lãng',tag:'Cà phê & những ngày xanh'},CUR=null,FAIL=0,LOCK=0;
-try{const a=JSON.parse(localStorage.getItem('nl_acc')||'[]');if(Array.isArray(a))ACC=a.filter(x=>x&&x.user&&x.h&&x.s&&(x.role==='owner'||x.role==='staff'));const sh=JSON.parse(localStorage.getItem('nl_shop')||'null');if(sh&&sh.name)SHOP={name:String(sh.name).slice(0,40),tag:String(sh.tag||'').slice(0,60)}}catch(e){}
+try{
+  const a=JSON.parse(localStorage.getItem('nl_acc')||'[]');
+  if(Array.isArray(a))ACC=a.filter(x=>x&&x.user&&x.h&&x.s&&(x.role==='owner'||x.role==='staff'));
+  const sh=JSON.parse(localStorage.getItem('nl_shop')||'null');
+  if(sh&&sh.name)SHOP={name:String(sh.name).slice(0,40),tag:String(sh.tag||'').slice(0,60)};
+  const gk=localStorage.getItem('nl_gem_key')||'';if(gk)GEM_KEY=gk;
+  const gm=localStorage.getItem('nl_gem_model')||'';if(gm)GEM_MODEL=gm;
+}catch(e){}
 const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(e){}},saveShop=()=>{try{localStorage.setItem('nl_shop',JSON.stringify(SHOP))}catch(e){}};
 async function hashPw(p,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of s+':'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
 const rnd=()=>{try{return [...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Math.random().toString(36).slice(2)}};
@@ -577,6 +592,11 @@ $('#firstbtn').onclick=()=>openM(`<h3>Tạo tài khoản chủ quán</h3><label 
 function openSettings(){
   if(ROLE!=='owner')return toast('Chỉ Chủ quán mới vào được Cài đặt quán');
   openM(`<h3>Cài đặt quán</h3><label for="sn">Tên quán</label><input id="sn" maxlength="40" value="${esc(SHOP.name)}"><label for="stg">Khẩu hiệu (hiện dưới tên quán ở thanh trên)</label><input id="stg" maxlength="60" value="${esc(SHOP.tag)}"><div class="acts" style="margin-top:12px"><button class="btn d" id="shsave">Lưu tên quán</button></div>
+  <h3 style="margin-top:24px">Cấu hình Gemini AI</h3>
+  <label for="gkey">Gemini API Key (Google AI Studio)</label><input id="gkey" type="password" placeholder="AIzaSy..." value="${esc(GEM_KEY)}">
+  <label for="gmod">Mô hình Gemini</label><select id="gmod"><option value="gemini-2.5-flash"${GEM_MODEL==='gemini-2.5-flash'?' selected':''}>Gemini 2.5 Flash (Nhanh, mặc định)</option><option value="gemini-2.5-pro"${GEM_MODEL==='gemini-2.5-pro'?' selected':''}>Gemini 2.5 Pro (Phân tích sâu)</option></select>
+  <small>Lưu cục bộ trên trình duyệt để dùng Trợ lý Gemini phân tích kho và gợi ý công thức.</small>
+  <div class="acts" style="margin-top:12px"><button class="btn d" id="gemsave">Lưu cấu hình Gemini</button></div>
   <h3 style="margin-top:24px">Tài khoản</h3><div id="acl"></div>
   <label style="margin-top:16px">Tạo tài khoản mới</label><div class="nw" style="padding-top:2px"><div><label for="an">Họ tên</label><input id="an" maxlength="40"></div><div><label for="au">Tên đăng nhập</label><input id="au" maxlength="30" autocomplete="off"></div><div><label for="ap">Mật khẩu</label><input id="ap" type="password" autocomplete="new-password"></div><div><label for="ap2">Nhập lại mật khẩu</label><input id="ap2" type="password" autocomplete="new-password"></div><div><label for="ar">Vai trò</label><select id="ar"><option value="staff">Nhân viên</option><option value="owner">Chủ quán (toàn quyền)</option></select></div></div>
   <div class="acts"><button class="btn" id="mc">Đóng</button><button class="btn d" id="acadd">Tạo tài khoản</button></div>`);drawAcc()}
@@ -587,6 +607,7 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
     if(!s)return toast('Vui lòng nhập tên quán');const er=chkAcc(n,u,p,p2);if(er)return toast(er);
     SHOP.name=s.slice(0,40);saveShop();applyShop();await mkAcc(n,u,p,'owner');CUR=ACC.find(a=>a.user===u);closeM();drawLogin();toast('Đã tạo tài khoản chủ quán · chào '+n);enter('owner')}
   else if(b.id==='shsave'&&ROLE==='owner'){const n=$('#sn').value.trim();if(!n)return toast('Tên quán không được để trống');SHOP={name:n.slice(0,40),tag:$('#stg').value.trim().slice(0,60)};saveShop();applyShop();touch();toast('Đã đổi tên quán thành “'+SHOP.name+'”')}
+  else if(b.id==='gemsave'&&ROLE==='owner'){GEM_KEY=$('#gkey').value.trim();GEM_MODEL=$('#gmod').value;try{localStorage.setItem('nl_gem_key',GEM_KEY);localStorage.setItem('nl_gem_model',GEM_MODEL)}catch(_){}toast('Đã lưu cấu hình Gemini AI')}
   else if(b.id==='acadd'&&ROLE==='owner'){const n=$('#an').value.trim(),u=$('#au').value.trim().toLowerCase(),r=$('#ar').value,p=$('#ap').value,er=chkAcc(n,u,p,$('#ap2').value);
     if(er)return toast(er);if(r==='staff'&&!ACC.some(a=>a.role==='owner'))return toast('Hãy tạo ít nhất một tài khoản chủ quán trước');
     await mkAcc(n,u,p,r);['#an','#au','#ap','#ap2'].forEach(x=>$(x).value='');drawAcc();toast('Đã tạo tài khoản '+(r==='owner'?'chủ quán ':'nhân viên ')+n)}
@@ -596,7 +617,7 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
     if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Xác nhận xóa';return}
     ACC=ACC.filter(x=>x.user!==u);saveAcc();drawAcc();toast('Đã xóa tài khoản '+a.name)}});
 
-/* ghi chú theo yêu cầu khách (mỗi bàn một ghi chú, nhân viên và chủ quán đều sửa được) */
+/* ghi chú theo yêu cầu khách */
 const QN=['Ít ngọt','Không đường','Ít đá','Không đá','Nhiều đá','Mang đi','Thêm ống hút','Khách dị ứng sữa'];
 function showNote(){const n=NOTES[curT]||'';$('#memotxt').textContent=n||'Chưa có ghi chú';$('#memo').textContent=n?'Ghi chú ✓':'Ghi chú';const b=$('#notebox');b.hidden=!n;b.textContent=n?'Ghi chú: '+n:''}
 function openNote(){
@@ -605,20 +626,118 @@ function openNote(){
 MB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.q!==undefined){const t=$('#nt'),q=QN[+b.dataset.q],c=t.value.trim();if(!c)t.value=q;else if(!c.toLowerCase().includes(q.toLowerCase()))t.value=c.replace(/[,.;]\s*$/,'')+', '+q.toLowerCase()}
   else if(b.id==='nsave'||b.id==='nclr'){const v=b.id==='nclr'?'':$('#nt').value.trim().slice(0,300);if(v)NOTES[curT]=v;else delete NOTES[curT];closeM();showNote();touch('Ban');toast(v?'Đã lưu ghi chú cho Bàn '+curT:'Đã xóa ghi chú của Bàn '+curT)}});
+
+/* ===== Tích hợp Google Gemini AI ===== */
+async function askGemini(prompt,sys){
+  if(!GEM_KEY)throw new Error('Chưa nhập Gemini API Key. Vui lòng vào Cài đặt quán (hoặc nhập trực tiếp trong cửa sổ Trợ lý Gemini) để thêm API Key.');
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEM_MODEL)}:generateContent?key=${encodeURIComponent(GEM_KEY)}`;
+  const body={contents:[{role:'user',parts:[{text:prompt}]}]};
+  if(sys)body.systemInstruction={parts:[{text:sys}]};
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await res.json();
+  if(!res.ok)throw new Error((data&&data.error&&data.error.message)||'Lỗi kết nối Gemini API');
+  const txt=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+  if(!txt)throw new Error('Gemini không trả về nội dung');
+  return txt.trim();
+}
+function shopContext(){
+  return JSON.stringify({
+    quan:SHOP.name,ngay:dstr(),ca:SH,
+    tonKho:LOTS.map(l=>({maLo:l.code,nguyenLieu:GRP[l.g].n,ton:fmtQ(l.g,l.v),hsd:fmtD(l.d),conNgay:dleft(l.d),trangThai:lstat(l)[1]})),
+    thucDon:MENU.map(m=>({mon:m.n,giaM:m.p,congThuc:Object.entries(m.r).map(([g,a])=>GRP[g].n+': '+a+GRP[g].u)})),
+    caHienTai:{soDon:SHF.n,doanhThu:SHF.rev,yeuCauBanGiao:SHF.req},
+    baoCaoGanDay:REPORTS.slice(0,5)
+  });
+}
+function openGemini(){
+  openM(`<h3>✦ Trợ lý Gemini · ${esc(SHOP.name)}</h3>
+  <p class="muted">Phân tích kho nguyên liệu, cảnh báo cận date, tóm tắt doanh thu và đề xuất nhập hàng bằng Google Gemini.</p>
+  ${!GEM_KEY?`<div style="background:var(--amber);color:var(--amberT);padding:10px 12px;border-radius:10px;margin-top:10px;font-size:13px">
+    <b>Chưa có Gemini API Key:</b> Dán API Key từ Google AI Studio bên dưới để kích hoạt.
+    <div style="display:flex;gap:8px;margin-top:8px"><input id="qgemkey" type="password" placeholder="AIzaSy..." style="height:38px"><button class="btn d" id="qgemsave" style="height:38px;padding:0 14px;font-size:13px;white-space:nowrap">Lưu Key</button></div>
+  </div>`:''}
+  <div class="row dishes" style="margin-top:12px">
+    <button class="chip" data-gprompt="Phân tích tình trạng tồn kho hiện tại, liệt kê các lô báo Đỏ/Vàng và đề xuất kế hoạch nhập hàng ưu tiên.">📦 Phân tích tồn kho &amp; Nhập hàng</button>
+    <button class="chip" data-gprompt="Tóm tắt tình hình bán hàng ca hiện tại và các báo cáo chốt ca gần đây, chỉ ra điểm bất thường nếu có.">📊 Tóm tắt doanh thu &amp; Chốt ca</button>
+    <button class="chip" data-gprompt="Dựa trên các nguyên liệu sắp hết hạn (báo Vàng), hãy gợi ý 3 chương trình khuyến mãi hoặc món đẩy bán để tránh lãng phí.">💡 Gợi ý đẩy bán nguyên liệu cận date</button>
+  </div>
+  <label for="gask">Hoặc đặt câu hỏi trực tiếp cho Gemini</label>
+  <textarea id="gask" class="ta" style="margin-top:0;min-height:68px" placeholder="Ví dụ: Hạt cà phê Robusta còn đủ bán khoảng bao nhiêu ly nữa?"></textarea>
+  <div id="gout" class="ai-box" hidden></div>
+  <div class="acts"><button class="btn" id="mc">Đóng</button><button class="btn d" id="grun">✦ Hỏi Gemini</button></div>`);
+}
+$('#gembtn').onclick=openGemini;
+MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='qgemsave'){const k=$('#qgemkey').value.trim();if(!k)return toast('Vui lòng nhập Gemini API Key');GEM_KEY=k;try{localStorage.setItem('nl_gem_key',GEM_KEY)}catch(_){}toast('Đã lưu Gemini API Key');openGemini()}
+  else if(b.dataset.gprompt){$('#gask').value=b.dataset.gprompt;$('#grun').click()}
+  else if(b.id==='grun'){
+    const q=$('#gask').value.trim();if(!q)return toast('Vui lòng nhập câu hỏi');
+    const out=$('#gout');out.hidden=false;out.textContent='✦ Gemini đang phân tích dữ liệu quán…';b.disabled=true;
+    try{
+      const ans=await askGemini(`Dữ liệu quán cà phê hiện tại (JSON):\n${shopContext()}\n\nYêu cầu của người dùng: ${q}`,'Bạn là trợ lý vận hành quán cà phê thông minh của hệ thống Nguyên Lãng. Trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thực tế, có gạch đầu dòng và số liệu cụ thể từ dữ liệu được cung cấp.');
+      out.textContent=ans;
+    }catch(err){out.textContent='⚠ '+err.message}finally{b.disabled=false}
+  }
+  else if(b.id==='gemrec'){
+    const dn=$('#dn').value.trim();if(!dn)return toast('Hãy nhập tên món trước để Gemini gợi ý công thức');
+    b.disabled=true;const old=b.textContent;b.textContent='✦ Đang tính…';
+    try{
+      const availList=Object.entries(GRP).map(([id,g])=>`${id}: ${g.n} (đơn vị: ${g.u})`).join(', ');
+      const raw=await askGemini(`Tên món đồ uống: "${dn}". Danh sách mã nguyên liệu sẵn có trong kho: [${availList}]. Hãy trả về ĐÚNG 1 mảng JSON hợp lệ (không markdown, không giải thích) mô tả công thức 1 ly size M. Nếu dùng nguyên liệu sẵn có: {"g":"<mã>","a":<số lượng>}. Nếu cần nguyên liệu mới chưa có trong danh sách: {"g":"__new","name":"<tên>","u":"g|ml|cái","a":<định lượng 1 ly>,"qty":1000,"d":"${addDays(180)}"}. Luôn bao gồm ly ("ly": 1).`);
+      const m=raw.match(/\[[\s\S]*\]/);if(!m)throw new Error('Không phân tích được công thức từ Gemini');
+      const arr=JSON.parse(m[0]);if(!Array.isArray(arr)||!arr.length)throw new Error('Công thức trống');
+      DR=arr.map(x=>x.g==='__new'?{g:'__new',name:String(x.name||'Nguyên liệu mới'),u:['g','ml','cái'].includes(x.u)?x.u:'g',a:+x.a||10,qty:+x.qty||1000,d:x.d||addDays(180)}:{g:GRP[x.g]?x.g:'ly',a:+x.a||1});
+      drawRR();toast('✦ Gemini đã điền công thức gợi ý cho món '+dn);
+    }catch(err){toast('⚠ '+err.message)}finally{b.disabled=false;b.textContent=old}
+  }
+});
+
+/* ===== Google Sheet của chủ quán (Hỗ trợ Link Google Sheet / Apps Script Web App & Sheets API v4) ===== */
 const TABS=['Kho','ThucDon','Ban','DonHang','BaoCao','DuLieu'];
-try{const o=JSON.parse(localStorage.getItem('nl_sheet')||'null');if(o&&o.id)SHEET={id:o.id,title:o.title||'Google Sheet',ready:false}}catch(e){}
-const persist=()=>{try{SHEET?localStorage.setItem('nl_sheet',JSON.stringify({id:SHEET.id,title:SHEET.title})):localStorage.removeItem('nl_sheet')}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem('nl_sheet')||'null');if(o&&(o.id||o.url))SHEET={id:o.id||'',url:o.url||'',token:o.token||'',title:o.title||'Google Sheet',ready:false}}catch(e){}
+const persist=()=>{try{SHEET?localStorage.setItem('nl_sheet',JSON.stringify({id:SHEET.id,url:SHEET.url,token:SHEET.token,title:SHEET.title})):localStorage.removeItem('nl_sheet')}catch(e){}};
 const gsStatus=m=>{$('#gs').textContent=m};
 function drawGs(){$('#gsbtn').textContent=SHEET?'Google Sheet ✓':'Thêm Google Sheet';if(!SHEET)gsStatus('');else if(!SHEET.ready)gsStatus('Sheet: chưa đồng bộ')}
+
 async function gs(tool,input){
-  if(!MCPNS&&window.claude&&claude.use)MCPNS=await claude.use('mcp');
-  if(!MCPNS)throw{code:'unavailable',message:'Trang này chưa chạy trong trình xem Claude hỗ trợ kết nối Google Sheets.'};
-  return MCPNS.callTool('Google Sheets',tool,input,{cache:false})}
-function gsErr(e){const c=e&&e.code;
-  if(c==='needs_reauth'||c==='server_not_connected')return 'Chưa kết nối Google Sheets. Hãy thêm hoặc kết nối lại trong Cài đặt → Kết nối của Claude.';
-  if(c==='not_in_manifest'||c==='approval_required')return 'Bạn chưa cho phép trang này dùng Google Sheets.';
-  if(c==='server_unavailable'||c==='upstream_error')return 'Google Sheets chưa phản hồi. Dữ liệu có thể chưa được ghi, hãy bấm Đồng bộ lại.';
-  return 'Google Sheets báo lỗi: '+((e&&e.message)||'không rõ')}
+  if(!SHEET)throw new Error('Chưa cấu hình Google Sheet');
+  /* Chế độ 1: Kết nối qua Google Apps Script Web App URL */
+  if(SHEET.url){
+    const res=await fetch(SHEET.url,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action:tool,spreadsheetId:SHEET.id,...input})
+    });
+    const data=await res.json();
+    if(data.error)throw new Error(data.error);
+    return {payload:data};
+  }
+  /* Chế độ 2: Kết nối trực tiếp Google Sheets API v4 bằng Link/ID + Access Token */
+  if(!SHEET.token)throw new Error('Cần nhập Google Apps Script Web App URL hoặc Google OAuth Access Token để ghi trực tiếp vào Google Sheet.');
+  const base=`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(SHEET.id)}`;
+  const hdr={'Authorization':'Bearer '+SHEET.token,'Content-Type':'application/json'};
+  if(tool==='get_spreadsheet'){
+    const r=await fetch(`${base}?fields=${encodeURIComponent((input.fields||[]).join(','))}`,{headers:hdr});
+    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không đọc được thông tin Google Sheet');return{payload:d};
+  }
+  if(tool==='update_spreadsheet'){
+    const r=await fetch(`${base}:batchUpdate`,{method:'POST',headers:hdr,body:JSON.stringify({requests:input.requests})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không tạo được tab mới trên Sheet');return{payload:d};
+  }
+  if(tool==='get_values'){
+    const r=await fetch(`${base}/values/${encodeURIComponent(input.range)}`,{headers:hdr});
+    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Không đọc được dữ liệu từ Sheet');return{payload:d};
+  }
+  if(tool==='batch_clear_values'){
+    const r=await fetch(`${base}/values:batchClear`,{method:'POST',headers:hdr,body:JSON.stringify({ranges:input.ranges})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Lỗi xóa vùng dữ liệu cũ');return{payload:d};
+  }
+  if(tool==='update_values'){
+    const r=await fetch(`${base}/values/${encodeURIComponent(input.range)}?valueInputOption=USER_ENTERED`,{method:'PUT',headers:hdr,body:JSON.stringify({range:input.range,values:input.values})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Lỗi ghi dữ liệu lên Sheet');return{payload:d};
+  }
+}
+function gsErr(e){return 'Google Sheets: '+((e&&e.message)||'lỗi kết nối, hãy kiểm tra lại liên kết hoặc quyền truy cập')}
 const sf=x=>{x=String(x);return /^[=+\-@]/.test(x)?"'"+x:x};
 const HEAD={Kho:['Mã lô','Nguyên liệu','Tồn kho','Đơn vị','HSD','Còn (ngày)','Trạng thái'],ThucDon:['Món','Danh mục','Giá size M (đ)','Công thức (1 ly size M)'],Ban:['Bàn','Số món đang mở','Chi tiết đơn','Ghi chú khách'],DonHang:['Thời gian','Bàn','Mã đơn','Món','Tổng (đ)','Ca','Ghi chú khách'],BaoCao:['Ngày','Gửi lúc','Ca','Người giao','Người nhận','Số đơn','Doanh thu (đ)','Phiếu cần duyệt','Số nguyên liệu chênh lệch','Ghi chú','Trạng thái']};
 const ROWS={
@@ -644,7 +763,7 @@ async function syncAllNow(){TABS.forEach(t=>DIRTY.add(t));await flush();if(!DIRT
 const vals=p=>{if(p&&Array.isArray(p.values))return p.values;if(Array.isArray(p))return p;if(typeof p==='string'){try{return vals(JSON.parse(p))}catch(e){return null}}return null};
 const clean=v=>typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”').replace(/'/g,'’'):Array.isArray(v)?v.map(clean):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[clean(k),clean(x)])):v;
 function applyState(o){
-  if(!o||!Array.isArray(o.MENU)||!Array.isArray(o.LOTS)||!o.GRP||!Array.isArray(o.TBL)||!o.TBL.length)throw{code:'bad',message:'Dữ liệu trong tab DuLieu không hợp lệ'};
+  if(!o||!Array.isArray(o.MENU)||!Array.isArray(o.LOTS)||!o.GRP||!Array.isArray(o.TBL)||!o.TBL.length)throw new Error('Dữ liệu trong tab DuLieu không hợp lệ');
   o=clean(o);
   MENU=o.MENU;Object.keys(GRP).forEach(k=>delete GRP[k]);Object.assign(GRP,o.GRP);LOTS=o.LOTS;TBL=o.TBL;curT=o.curT;if(!tb(curT))curT=TBL[0].id;order=tb(curT).order;
   seq=o.seq||1;ORDERS=o.ORDERS||[];REPORTS=o.REPORTS||[];SHF=o.SHF||{n:0,rev:0,used:{},req:[]};GN=o.GN||0;LN=o.LN||0;NOTES=o.NOTES||{};if(o.SHOP&&o.SHOP.name){SHOP={name:String(o.SHOP.name).slice(0,40),tag:String(o.SHOP.tag||'').slice(0,60)};saveShop();applyShop()}
@@ -653,13 +772,48 @@ function applyState(o){
 async function restore(){
   gsStatus('Sheet: đang đọc…');
   try{const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'DuLieu!A1:A400'}),rows=vals(r.payload);
-    if(!rows||rows.length<2)throw{code:'bad',message:'Không đọc được dữ liệu trong tab DuLieu'};
+    if(!rows||rows.length<2)throw new Error('Không đọc được dữ liệu trong tab DuLieu');
     applyState(JSON.parse(rows.slice(1).map(x=>x[0]||'').join('')));SHEET.ready=true;persist();toast('Đã khôi phục dữ liệu từ Google Sheet');await syncAllNow()
   }catch(e){gsStatus('Sheet: lỗi đọc');toast(gsErr(e))}}
-async function linkSheet(raw){
+
+const APPS_SCRIPT_CODE=`function doPost(e){
+  var d=JSON.parse(e.postData.contents);
+  var ss=d.spreadsheetId?SpreadsheetApp.openById(d.spreadsheetId):SpreadsheetApp.getActiveSpreadsheet();
+  var act=d.action;
+  if(act==='get_spreadsheet'){
+    return out({properties:{title:ss.getName()},sheets:ss.getSheets().map(function(s){return{properties:{title:s.getName()}}})});
+  }
+  if(act==='update_spreadsheet'){
+    (d.requests||[]).forEach(function(r){if(r.addSheet){var t=r.addSheet.properties.title;if(!ss.getSheetByName(t))ss.insertSheet(t);}});
+    return out({ok:true});
+  }
+  if(act==='get_values'){
+    var sh=ss.getSheetByName(d.range.split('!')[0]);
+    return out({values:sh?sh.getDataRange().getValues():[]});
+  }
+  if(act==='batch_clear_values'){
+    (d.ranges||[]).forEach(function(rg){var sh=ss.getSheetByName(rg.split('!')[0]);if(sh)sh.clearContents();});
+    return out({ok:true});
+  }
+  if(act==='update_values'){
+    var name=d.range.split('!')[0],sh=ss.getSheetByName(name)||ss.insertSheet(name);
+    var v=d.values||[];
+    if(v.length&&v[0].length)sh.getRange(1,1,v.length,v[0].length).setValues(v);
+    return out({ok:true});
+  }
+  return out({error:'Unknown action'});
+}
+function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);}`;
+
+async function linkSheet(rawUrl,rawWebApp,rawToken){
   if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được thêm file Google Sheet');
-  raw=String(raw||'').trim();const m=raw.match(/\/d\/([a-zA-Z0-9_-]+)/),id=m?m[1]:/^[a-zA-Z0-9_-]{20,}$/.test(raw)?raw:null;
-  if(!id)return toast('Link hoặc ID Google Sheet không hợp lệ');
+  rawUrl=String(rawUrl||'').trim();
+  rawWebApp=String(rawWebApp||'').trim();
+  rawToken=String(rawToken||'').trim();
+  const m=rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/),id=m?m[1]:/^[a-zA-Z0-9_-]{20,}$/.test(rawUrl)?rawUrl:'';
+  if(!id&&!rawWebApp)return toast('Vui lòng dán Link Google Sheet hoặc URL Web App Apps Script');
+  if(id&&!rawWebApp&&!rawToken)return toast('Khi dùng Link Google Sheet trực tiếp, vui lòng nhập thêm Access Token hoặc dán URL Apps Script Web App');
+  SHEET={id,url:rawWebApp,token:rawToken,title:'Google Sheet',ready:false};
   toast('Đang kết nối Google Sheet…');
   try{
     const info=await gs('get_spreadsheet',{spreadsheetId:id,fields:['properties.title','sheets.properties.title']}),p=(info&&info.payload)||{};
@@ -667,24 +821,38 @@ async function linkSheet(raw){
     if(need.length){try{await gs('update_spreadsheet',{spreadsheetId:id,requests:need.map(t=>({addSheet:{properties:{title:t}}}))})}
       catch(e){for(const t of need){try{await gs('update_spreadsheet',{spreadsheetId:id,requests:[{addSheet:{properties:{title:t}}}]})}catch(_){}}}}
     let has=false;if(tabs.includes('DuLieu')){try{const r=await gs('get_values',{spreadsheetId:id,range:'DuLieu!A1:A3'});has=(vals(r.payload)||[]).length>1}catch(_){}}
-    SHEET={id,title,ready:false};persist();drawGs();
+    SHEET={id,url:rawWebApp,token:rawToken,title,ready:false};persist();drawGs();
     if(has){openSheet();toast('File này đã có dữ liệu · hãy chọn khôi phục hoặc ghi đè');return}
     SHEET.ready=true;closeM();drawGs();await syncAllNow()
-  }catch(e){toast(gsErr(e))}}
+  }catch(e){SHEET=null;persist();drawGs();toast(gsErr(e))}}
+
 function openSheet(){
   if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được thêm file Google Sheet');
   const s=SHEET;
-  openM('<h3>Google Sheet của quán</h3>'+(s?`<p>Đang liên kết: <b>${esc(s.title)}</b> · <a href="https://docs.google.com/spreadsheets/d/${esc(s.id)}" target="_blank" rel="noopener" style="color:var(--gt)">Mở file</a></p><p class="muted" style="margin-top:8px">${s.ready?'Mỗi lần lưu hoặc xóa trong trang đều ghi hoặc xóa trực tiếp trên file này.':'Trang vừa được mở lại nên chưa đồng bộ. Hãy khôi phục dữ liệu từ Sheet, hoặc ghi đè Sheet bằng dữ liệu đang có trong trang.'}</p>`+(s.ready?'<div class="acts"><button class="btn" id="gsunlink">Ngắt liên kết</button><button class="btn d" id="gsresync">Đồng bộ lại ngay</button></div>':'<div class="acts"><button class="btn o" id="gsrest">Khôi phục từ Sheet</button><button class="btn d" id="gsover">Ghi đè bằng dữ liệu hiện tại</button></div>'):'<p class="muted">Dán đường link file Google Sheet của chủ quán. File phải thuộc tài khoản Google đã kết nối với Claude.</p><label for="gsurl">Link hoặc ID file Google Sheet</label><input id="gsurl" placeholder="https://docs.google.com/spreadsheets/d/…"><small style="display:block;margin-top:8px">Trang tự tạo các tab Kho, ThucDon, Ban, DonHang, BaoCao, DuLieu. Lần đầu Claude sẽ hỏi bạn cho phép trang dùng Google Sheets một lần.</small><div class="acts"><button class="btn" id="mc">Đóng</button><button class="btn d" id="gslink">Liên kết</button></div>'))}
+  openM('<h3>Google Sheet của quán</h3>'+(s?`<p>Đang liên kết: <b>${esc(s.title)}</b>${s.id?` · <a href="https://docs.google.com/spreadsheets/d/${esc(s.id)}" target="_blank" rel="noopener" style="color:var(--gt)">Mở file Google Sheet</a>`:''}</p><p class="muted" style="margin-top:8px">${s.ready?'Mỗi lần lưu hoặc xóa trong trang đều tự động đồng bộ lên Google Sheet.':'Trang vừa được mở lại nên chưa đồng bộ. Hãy khôi phục dữ liệu từ Sheet, hoặc ghi đè Sheet bằng dữ liệu đang có trong trang.'}</p>`+(s.ready?'<div class="acts"><button class="btn" id="gsunlink">Ngắt liên kết</button><button class="btn d" id="gsresync">Đồng bộ lại ngay</button></div>':'<div class="acts"><button class="btn o" id="gsrest">Khôi phục từ Sheet</button><button class="btn d" id="gsover">Ghi đè bằng dữ liệu hiện tại</button></div>'):
+  `<p class="muted">Kết nối file Google Sheet của quán để tự động sao lưu các tab <b>Kho, ThucDon, Ban, DonHang, BaoCao, DuLieu</b>.</p>
+  <label for="gsurl">1. Link hoặc ID file Google Sheet</label>
+  <input id="gsurl" placeholder="https://docs.google.com/spreadsheets/d/...">
+  <label for="gswapp">2. URL Google Apps Script Web App (Khuyên dùng · không cần Token)</label>
+  <input id="gswapp" placeholder="https://script.google.com/macros/s/.../exec">
+  <div style="margin-top:6px"><button type="button" id="togglecode" style="color:var(--gt);font-weight:600;font-size:12px;text-decoration:underline">Xem & sao chép mã Apps Script dán vào Google Sheet</button></div>
+  <div id="codewrap" hidden><div class="codebox" id="ascode"></div><button type="button" class="btn g" id="copycode" style="height:34px;font-size:12px;padding:0 12px;margin-top:6px">Sao chép mã Apps Script</button></div>
+  <label for="gstok">Hoặc Google OAuth Access Token (nếu dùng trực tiếp API v4 không qua Apps Script)</label>
+  <input id="gstok" type="password" placeholder="ya29.a0...">
+  <div class="acts"><button class="btn" id="mc">Đóng</button><button class="btn d" id="gslink">Liên kết Google Sheet</button></div>`));
+  if($('#ascode'))$('#ascode').textContent=APPS_SCRIPT_CODE;
+}
 $('#gsbtn').onclick=openSheet;
 MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||ROLE!=='owner')return;
-  if(b.id==='gslink')linkSheet($('#gsurl').value);
+  if(b.id==='togglecode'){$('#codewrap').hidden=!$('#codewrap').hidden}
+  else if(b.id==='copycode'){try{await navigator.clipboard.writeText(APPS_SCRIPT_CODE);toast('Đã sao chép mã Apps Script')}catch(_){toast('Không thể tự sao chép, hãy bôi đen và Ctrl+C')}}
+  else if(b.id==='gslink')linkSheet($('#gsurl').value,$('#gswapp').value,$('#gstok').value);
   else if(b.id==='gsunlink'){SHEET=null;DIRTY.clear();persist();closeM();drawGs();toast('Đã ngắt liên kết · dữ liệu trên file Google Sheet được giữ nguyên')}
   else if(b.id==='gsresync'){closeM();await syncAllNow()}
   else if(b.id==='gsover'){SHEET.ready=true;closeM();drawGs();await syncAllNow()}
   else if(b.id==='gsrest'){closeM();await restore()}});
 
 drawCats();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');tick();applyShop();drawLogin();
-
 </script>
 </body>
 </html>
