@@ -311,7 +311,7 @@ main{padding:0 32px 24px}
   </div>
 
   <div id="v-shift" hidden>
-    <div class="title"><button class="outline" id="backpos" style="height:44px;padding:0 18px;font-size:14px">← Quay lại bán hàng</button><div><h1>Chốt ca &amp; Bàn giao quầy</h1><p id="shsub"></p></div><div class="sp"></div><span class="pill">●&nbsp; Đang đối chiếu ca</span></div>
+    <div class="title"><div><h1>Chốt ca &amp; Bàn giao quầy</h1><p id="shsub"></p></div><div class="sp"></div><span class="pill">●&nbsp; Đang đối chiếu ca</span></div>
     <main>
       <div class="stats"><div class="stat dk"><span>SỐ ĐƠN TRONG CA</span><b id="s1"></b><small id="s1s"></small></div><div class="stat"><span>DOANH THU TRONG CA</span><b id="s2"></b><small>Tiền mặt + chuyển khoản + ví/thẻ</small></div><div class="stat am"><span>PHIẾU CẦN BÀN GIAO</span><b id="s3"></b><small id="s3s"></small></div></div>
       <div class="two">
@@ -1461,7 +1461,6 @@ MB.addEventListener('change',e=>{
   }
 });
 $('#shiftbtn').onclick=()=>view('shift');
-$('#backpos').onclick=()=>view('pos');
 $('#backpos2').onclick=()=>view('pos');
 $('#tbtn').onclick=()=>{tOpen=!tOpen;drawTables()};
 $('#tgrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;
