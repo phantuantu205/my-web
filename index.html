@@ -428,7 +428,14 @@ $('#go').onclick=async()=>{
   if(!u||!p){(u?$('#p'):$('#u')).focus();return toast('Vui lòng nhập tên đăng nhập và mật khẩu')}
   const a=ACC.find(x=>x.user===u);
   if(!a||a.h!==await hashPw(p,a.s)){if(++FAIL>=5){LOCK=Date.now()+30000;FAIL=0}return toast('Sai tên đăng nhập hoặc mật khẩu')}
-  FAIL=0;CUR=a;enter(a.role)};
+  FAIL=0;CUR=a;
+  if(SHEET&&SHEET.url){
+    try{
+      const lg=await gs('login',{user:a.user,passHash:a.h});
+      if(lg&&lg.payload&&lg.payload.token){SERVER_TOKEN=lg.payload.token;try{sessionStorage.setItem('nl_srv_tok',SERVER_TOKEN)}catch(_){}}
+    }catch(_){}
+  }
+  enter(a.role)};
 $$('#login input').forEach(i=>i.addEventListener('keydown',e=>e.key==='Enter'&&$('#go').click()));
 function view(v){
   if(ROLE==='staff'&&(v==='kho'||v==='fin'||v==='bao'||v==='admin')){toast('Nhân viên không có quyền truy cập mục này');v='pos'}
@@ -1339,7 +1346,17 @@ $('#lock').onclick=()=>{
   editing=false;drawOpts();scan('quiet');touch('Kho');toast('Đã cập nhật số liệu kho · ghi nhận bởi Chủ quán')
 };
 $('#canc').onclick=()=>{editing=false;drawKho()};
-$('#logout').onclick=()=>{closeM();CUR=null;try{localStorage.removeItem(LS_SESSION)}catch(e){}drawLogin();$('#app').hidden=true;$('#login').hidden=false;$('#u').value='';$('#p').value='';$('#p').type='password';$('#eye').textContent='Hiện';scrollTo(0,0);toast('Đã đăng xuất')};
+$('#logout').onclick=async()=>{
+  closeM();
+  if(SHEET&&SHEET.url&&SERVER_TOKEN){try{await gs('logout',{token:SERVER_TOKEN})}catch(_){}}
+  SERVER_TOKEN='';CUR=null;
+  try{
+    sessionStorage.removeItem('nl_srv_tok');
+    localStorage.removeItem(LS_SESSION);
+    localStorage.removeItem(LS_STATE);
+  }catch(e){}
+  drawLogin();$('#app').hidden=true;$('#login').hidden=false;$('#u').value='';$('#p').value='';$('#p').type='password';$('#eye').textContent='Hiện';scrollTo(0,0);toast('Đã đăng xuất & xóa bộ nhớ đệm phiên làm việc')
+};
 
 /* ===== đối chiếu lịch theo thời gian thực ===== */
 let PREV={},ALOG=[],LASTD='';
@@ -2159,7 +2176,7 @@ async function gs(tool,input){
           method:'POST',
           redirect:'follow',
           headers:{'Content-Type':'text/plain;charset=utf-8'},
-          body:JSON.stringify({action:tool,spreadsheetId:SHEET.id,...input})
+          body:JSON.stringify({action:tool,spreadsheetId:SHEET.id,token:SERVER_TOKEN,...input})
         });
         const text=await res.text();
         let data;
@@ -2207,9 +2224,9 @@ function gsErr(e){const c=e&&e.code;
   if(c==='server_unavailable'||c==='upstream_error')return 'Google Sheets chưa phản hồi. Dữ liệu có thể chưa được ghi, hãy bấm Đồng bộ lại.';
   return 'Google Sheets: '+((e&&e.message)||'lỗi kết nối, hãy kiểm tra lại liên kết hoặc quyền truy cập')}
 const sf=x=>{x=String(x);return /^[=+\-@]/.test(x)?"'"+x:x};
-const HEAD={TaiKhoan:['Tên đăng nhập','Họ tên','Vai trò'],Kho:['Mã lô','Nguyên liệu','Tồn kho','Đơn vị','Đơn giá nhập (đ)','HSD','Còn (ngày)','Trạng thái'],ThucDon:['Món','Danh mục','Giá S / M / L (đ)','Công thức (1 ly size M)'],Ban:['Bàn','Số món đang mở','Chi tiết đơn','Ghi chú khách'],DonHang:['Thời gian','Bàn','Mã đơn','Món','Doanh thu (đ)','Giá vốn NL (đ)','Lãi gộp (đ)','Phương thức TT','Ca','Ghi chú khách'],NhapKho:['Thời gian','Mã lô','Nguyên liệu','Số lượng nhập','Đơn vị','Đơn giá nhập (đ)','Thành tiền nhập (đ)'],BaoCao:['Ngày','Gửi lúc','Ca','Người giao','Người nhận','Số đơn','Doanh thu (đ)','Phiếu cần duyệt','Số nguyên liệu chênh lệch','Ghi chú','Trạng thái']};
+const HEAD={TaiKhoan:['Tên đăng nhập','Họ tên','Vai trò','Salt','Hash'],Kho:['Mã lô','Nguyên liệu','Tồn kho','Đơn vị','Đơn giá nhập (đ)','HSD','Còn (ngày)','Trạng thái'],ThucDon:['Món','Danh mục','Giá S / M / L (đ)','Công thức (1 ly size M)'],Ban:['Bàn','Số món đang mở','Chi tiết đơn','Ghi chú khách'],DonHang:['Thời gian','Bàn','Mã đơn','Món','Doanh thu (đ)','Giá vốn NL (đ)','Lãi gộp (đ)','Phương thức TT','Ca','Ghi chú khách'],NhapKho:['Thời gian','Mã lô','Nguyên liệu','Số lượng nhập','Đơn vị','Đơn giá nhập (đ)','Thành tiền nhập (đ)'],BaoCao:['Ngày','Gửi lúc','Ca','Người giao','Người nhận','Số đơn','Doanh thu (đ)','Phiếu cần duyệt','Số nguyên liệu chênh lệch','Ghi chú','Trạng thái']};
 const ROWS={
- TaiKhoan:()=>ACC.map(a=>[sf(a.user),sf(a.name),a.role]),
+ TaiKhoan:()=>ACC.map(a=>[sf(a.user),sf(a.name),a.role,a.s,a.h]),
  Kho:()=>LOTS.map(l=>{const g=GRP[l.g];return[sf(l.code),sf(g.n),l.v/g.eu[1],g.eu[0],l.cost||g.cost||0,fmtD(l.d),dleft(l.d),lstat(l)[1]]}),
  ThucDon:()=>MENU.map(m=>[sf(m.n),CATS[m.c][1],`${dishPrice(m,0)} / ${dishPrice(m,1)} / ${dishPrice(m,2)}`,Object.entries(m.r).map(([g,a])=>GRP[g].n+' '+a+' '+GRP[g].u).join('; ')]),
  Ban:()=>TBL.map(t=>{const o=ordOf(t);return[t.id,o.reduce((n,x)=>n+x.q,0),sf(o.map(x=>x.n+' ×'+x.q).join('; ')),sf(NOTES[t.id]||'')]}),
@@ -2226,12 +2243,55 @@ async function writeTab(t){
   }
   try{await gs('batch_clear_values',{spreadsheetId:SHEET.id,ranges:[t+'!A:Z']})}catch(e){await gs('update_spreadsheet',{spreadsheetId:SHEET.id,requests:[{addSheet:{properties:{title:t}}}]})}
   await gs('update_values',{spreadsheetId:SHEET.id,range:t+'!A1',values:rows})}
-const LS_STATE='nl_pos_state_v1',LS_SESSION='nl_pos_session_v1';
-function saveLocalState(){
+
+/* ===== BẢO MẬT PHÍA CLIENT: MÃ HÓA AES-GCM LOCALSTORAGE & ẨN DỮ LIỆU NHẠY CẢM ===== */
+let SERVER_TOKEN='';
+try{SERVER_TOKEN=sessionStorage.getItem('nl_srv_tok')||''}catch(e){}
+async function getCryptoKey(){
+  const seed=(CUR?CUR.user+':'+CUR.s:'nguyen-lang-guest-2026')+':'+(SHOP.name||'NL');
+  const raw=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed));
+  return crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+async function encryptLocal(obj){
   try{
-    const st=stateObj();
+    const key=await getCryptoKey();
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const encoded=new TextEncoder().encode(JSON.stringify(obj));
+    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoded);
+    const buf=new Uint8Array(iv.length+cipher.byteLength);
+    buf.set(iv,0);buf.set(new Uint8Array(cipher),iv.length);
+    let bin='';for(let i=0;i<buf.length;i++)bin+=String.fromCharCode(buf[i]);
+    return 'ENCv1:'+btoa(bin);
+  }catch(e){return JSON.stringify(obj)}
+}
+async function decryptLocal(str){
+  if(!str)return null;
+  if(!str.startsWith('ENCv1:'))return JSON.parse(str);
+  const key=await getCryptoKey();
+  const bin=atob(str.slice(6));
+  const buf=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+  const iv=buf.slice(0,12),data=buf.slice(12);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,data);
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+function redactSensitiveForStaff(st){
+  if(!CUR||CUR.role!=='staff')return st;
+  const copy=JSON.parse(JSON.stringify(st));
+  copy.REPORTS=[];copy.IMPORTS=[];copy.ORDERS=[];
+  if(Array.isArray(copy.LOTS))copy.LOTS.forEach(l=>delete l.cost);
+  if(copy.GRP)Object.keys(copy.GRP).forEach(k=>delete copy.GRP[k].cost);
+  return copy;
+}
+
+const LS_STATE='nl_pos_state_v1',LS_SESSION='nl_pos_session_v1';
+async function saveLocalState(){
+  try{
+    let st=stateObj();
     st.SIM=SIM;st.ALOG=ALOG;st.fk=fk;st.cat=cat;st.cfg=cfg;
-    localStorage.setItem(LS_STATE,JSON.stringify(st));
+    st=redactSensitiveForStaff(st);
+    const enc=await encryptLocal(st);
+    localStorage.setItem(LS_STATE,enc);
     if(CUR&&CUR.user){
       const curTab=($$('#tabs button.on')[0]?.dataset.v)||'pos';
       const activeView=['pos','kho','fin','bao','shift','admin'].find(k=>!$('#v-'+k).hidden)||curTab;
@@ -2241,19 +2301,10 @@ function saveLocalState(){
     }
   }catch(e){}
 }
-function loadLocalState(){
+async function loadLocalState(){
   try{
-    const raw=localStorage.getItem(LS_STATE);
-    if(raw){
-      const o=JSON.parse(raw);
-      applyState(o);
-      if(typeof o.SIM==='number')SIM=o.SIM;
-      if(Array.isArray(o.ALOG))ALOG=o.ALOG;
-      if(o.fk)fk=o.fk;
-      if(typeof o.cat==='number')cat=o.cat;
-      if(o.cfg&&typeof o.cfg==='object')cfg={...cfg,...o.cfg};
-    }
     const sRaw=localStorage.getItem(LS_SESSION);
+    let restoredUser=false;
     if(sRaw){
       const sess=JSON.parse(sRaw);
       const found=ACC.find(a=>a.user===sess.user);
@@ -2264,13 +2315,28 @@ function loadLocalState(){
           const opt=[...shSel.options].find(op=>op.value.startsWith(sess.shift));
           if(opt)shSel.value=opt.value;
         }
+        const raw=localStorage.getItem(LS_STATE);
+        if(raw){
+          const o=await decryptLocal(raw);
+          if(o){
+            applyState(o);
+            if(typeof o.SIM==='number')SIM=o.SIM;
+            if(Array.isArray(o.ALOG))ALOG=o.ALOG;
+            if(o.fk)fk=o.fk;
+            if(typeof o.cat==='number')cat=o.cat;
+            if(o.cfg&&typeof o.cfg==='object')cfg={...cfg,...o.cfg};
+          }
+        }
         enter(found.role);
         if(sess.view&&sess.view!=='pos'&&sess.view!=='admin')view(sess.view);
-        toast('Đã khôi phục phiên làm việc cuối cùng');
-        return true;
+        toast('Đã khôi phục phiên làm việc (dữ liệu đã giải mã an toàn)');
+        restoredUser=true;
       }
     }
-  }catch(e){}
+    return restoredUser;
+  }catch(e){
+    try{localStorage.removeItem(LS_STATE);localStorage.removeItem(LS_SESSION)}catch(_){}
+  }
   return false;
 }
 function touch(...t){saveLocalState();if(!SHEET)return;if(!SHEET.ready){gsStatus('Sheet: chưa đồng bộ');return}t.forEach(x=>DIRTY.add(x));DIRTY.add('DuLieu');clearTimeout(FT);FT=setTimeout(flush,1200);gsStatus('Sheet: chờ lưu…')}
@@ -2298,61 +2364,249 @@ async function restore(){
     applyState(JSON.parse(rows.slice(1).map(x=>x[0]||'').join('')));SHEET.ready=true;persist();drawGs();toast('Đã khôi phục dữ liệu từ Google Sheet');await syncAllNow()
   }catch(e){gsStatus('Sheet: lỗi đọc');toast(gsErr(e))}}
 
-const APPS_SCRIPT_CODE=`function doGet(e){
-  return out({ok:true,status:'alive'});
+const APPS_SCRIPT_CODE=`/**
+ * NGUYÊN LÃNG POS & INVENTORY — SERVER BACKEND (GOOGLE APPS SCRIPT)
+ * Triển khai dưới dạng Web App:
+ * - Execute as: Me (Chủ quán / Quản trị viên)
+ * - Who has access: Anyone (Hệ thống tự xác thực qua Token phiên nội bộ)
+ */
+
+const SESSION_TTL = 21600; // 6 giờ (giây)
+const ROLE_LEVEL = { staff: 1, owner: 2, admin: 3 };
+
+function doGet(e) {
+  return out({ ok: true, status: 'alive', ts: new Date().toISOString() });
 }
-function doPost(e){
-  if(!e||!e.postData||!e.postData.contents){
-    return out({error:'Không nhận được dữ liệu POST'});
+
+function doPost(e) {
+  if (!e || !e.postData || !e.postData.contents) {
+    return out({ error: 'Không nhận được dữ liệu POST' });
   }
-  var lock=LockService.getScriptLock();
-  try{
+  var lock = LockService.getScriptLock();
+  try {
     lock.waitLock(15000);
-  }catch(err){
-    return out({error:'Hệ thống đang bận đồng bộ, vui lòng thử lại.'});
+  } catch (err) {
+    return out({ error: 'Hệ thống đang bận đồng bộ, vui lòng thử lại sau giây lát.' });
   }
-  try{
-    var d=JSON.parse(e.postData.contents);
-    var ss=d.spreadsheetId?SpreadsheetApp.openById(d.spreadsheetId):SpreadsheetApp.getActiveSpreadsheet();
-    var act=d.action;
-    if(act==='get_spreadsheet'){
-      return out({properties:{title:ss.getName()},sheets:ss.getSheets().map(function(s){return{properties:{title:s.getName()}}})});
+
+  try {
+    var d = JSON.parse(e.postData.contents);
+    var ss = d.spreadsheetId
+      ? SpreadsheetApp.openById(d.spreadsheetId)
+      : SpreadsheetApp.getActiveSpreadsheet();
+    var act = String(d.action || '');
+
+    // 1. ĐĂNG NHẬP & CẤP TOKEN PHÂN QUYỀN PHÍA SERVER
+    if (act === 'login') {
+      return handleLogin(ss, d);
     }
-    if(act==='update_spreadsheet'){
-      (d.requests||[]).forEach(function(r){if(r.addSheet){var t=r.addSheet.properties.title;if(!ss.getSheetByName(t))ss.insertSheet(t);}});
-      return out({ok:true});
+
+    // 2. ĐĂNG XUẤT & HỦY TOKEN
+    if (act === 'logout') {
+      if (d.token) CacheService.getScriptCache().remove('sess_' + String(d.token));
+      return out({ ok: true });
     }
-    if(act==='get_values'){
-      var sh=ss.getSheetByName(d.range.split('!')[0]);
-      return out({values:sh?sh.getDataRange().getValues():[]});
+
+    // 3. KIỂM TRA PHIÊN ĐĂNG NHẬP (Bắt buộc cho mọi thao tác dữ liệu)
+    var sess = verifySession(d.token);
+    if (!sess) {
+      return out({ error: 'AUTH_REQUIRED: Phiên làm việc hết hạn hoặc chưa xác thực trên Server.' });
     }
-    if(act==='batch_clear_values'){
-      (d.ranges||[]).forEach(function(rg){var sh=ss.getSheetByName(rg.split('!')[0]);if(sh)sh.clearContents();});
-      return out({ok:true});
+
+    // 4. ĐỌC THÔNG TIN SPREADSHEET
+    if (act === 'get_spreadsheet') {
+      return out({
+        properties: { title: ss.getName() },
+        sheets: ss.getSheets().map(function (s) {
+          return { properties: { title: s.getName() } };
+        })
+      });
     }
-    if(act==='update_values'){
-      var name=d.range.split('!')[0],sh=ss.getSheetByName(name)||ss.insertSheet(name);
-      var v=d.values||[];
-      if(v.length&&v[0].length)sh.getRange(1,1,v.length,v[0].length).setValues(v);
+
+    // 5. TẠO TAB MỚI (Chỉ Owner / Admin)
+    if (act === 'update_spreadsheet') {
+      requireRole(sess, 'owner');
+      (d.requests || []).forEach(function (r) {
+        if (r.addSheet) {
+          var t = r.addSheet.properties.title;
+          if (!ss.getSheetByName(t)) ss.insertSheet(t);
+        }
+      });
+      return out({ ok: true });
+    }
+
+    // 6. ĐỌC DỮ LIỆU CÓ LỌC PHÂN QUYỀN THEO VAI TRÒ
+    if (act === 'get_values') {
+      var tabName = String(d.range || '').split('!')[0];
+      // Nhân viên không được phép đọc trực tiếp Tài khoản, Báo cáo doanh thu, Nhập kho
+      if (sess.role === 'staff' && ['TaiKhoan', 'BaoCao', 'NhapKho'].indexOf(tabName) !== -1) {
+        return out({ error: 'FORBIDDEN: Nhân viên không có quyền truy cập tab ' + tabName });
+      }
+      var sh = ss.getSheetByName(tabName);
+      var values = sh ? sh.getDataRange().getValues() : [];
+
+      // Nếu nhân viên đọc DuLieu, lọc bỏ thông tin nhạy cảm (Báo cáo doanh thu, Tài khoản, API Key)
+      if (sess.role === 'staff' && tabName === 'DuLieu' && values.length > 1) {
+        values = sanitizeStateForStaff(values);
+      }
+      return out({ values: values });
+    }
+
+    // 7. XÓA DỮ LIỆU (Chỉ Owner / Admin)
+    if (act === 'batch_clear_values') {
+      requireRole(sess, 'owner');
+      (d.ranges || []).forEach(function (rg) {
+        var name = String(rg).split('!')[0];
+        var sh = ss.getSheetByName(name);
+        if (sh) sh.clearContents();
+      });
+      writeAuditLog(ss, sess, 'CLEAR_RANGES', JSON.stringify(d.ranges || []));
+      return out({ ok: true });
+    }
+
+    // 8. GHI / CẬP NHẬT DỮ LIỆU CÓ KIỂM SOÁT QUYỀN
+    if (act === 'update_values' || act === 'replace_values') {
+      var targetTab = String(d.range || '').split('!')[0];
+      enforceWritePermission(sess, targetTab);
+
+      var sheet = ss.getSheetByName(targetTab) || ss.insertSheet(targetTab);
+      if (act === 'replace_values') {
+        sheet.clearContents();
+      }
+      var v = d.values || [];
+      if (v.length && v[0].length) {
+        sheet.getRange(1, 1, v.length, v[0].length).setValues(v);
+      }
       SpreadsheetApp.flush();
-      return out({ok:true});
+
+      // Ghi nhật ký kiểm toán nếu sửa các tab quan trọng
+      if (['TaiKhoan', 'Kho', 'ThucDon', 'NhapKho'].indexOf(targetTab) !== -1) {
+        writeAuditLog(ss, sess, act.toUpperCase() + ':' + targetTab, 'Rows: ' + v.length);
+      }
+      return out({ ok: true });
     }
-    if(act==='replace_values'){
-      var name=d.range.split('!')[0],sh=ss.getSheetByName(name)||ss.insertSheet(name);
-      sh.clearContents();
-      var v=d.values||[];
-      if(v.length&&v[0].length)sh.getRange(1,1,v.length,v[0].length).setValues(v);
-      SpreadsheetApp.flush();
-      return out({ok:true});
-    }
-    return out({error:'Unknown action'});
-  }catch(err){
-    return out({error:err.toString()});
-  }finally{
+
+    return out({ error: 'Unknown action: ' + act });
+  } catch (err) {
+    return out({ error: err.message || err.toString() });
+  } finally {
     lock.releaseLock();
   }
 }
-function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);}`;
+
+/* ================= HÀM BẢO MẬT & PHÂN QUYỀN ================= */
+
+function handleLogin(ss, d) {
+  var user = String(d.user || '').trim().toLowerCase();
+  var passHash = String(d.passHash || '').trim();
+  if (!user || !passHash) {
+    return out({ error: 'Thiếu thông tin đăng nhập' });
+  }
+
+  var sh = ss.getSheetByName('TaiKhoan');
+  if (!sh) {
+    return out({ error: 'Chưa khởi tạo tab TaiKhoan trên Google Sheet' });
+  }
+  var rows = sh.getDataRange().getValues();
+  // Cấu trúc cột TaiKhoan: [user, name, role, salt, hash]
+  for (var i = 1; i < rows.length; i++) {
+    var rowUser = String(rows[i][0] || '').trim().toLowerCase();
+    if (rowUser === user) {
+      var rowName = String(rows[i][1] || user);
+      var rowRole = String(rows[i][2] || 'staff').trim();
+      var rowHash = String(rows[i][4] || '').trim();
+      if (rowHash && rowHash !== passHash) {
+        writeAuditLog(ss, { user: user, role: 'unknown' }, 'LOGIN_FAILED', 'Sai mật khẩu');
+        return out({ error: 'Sai tên đăng nhập hoặc mật khẩu' });
+      }
+      var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+      var sessionObj = { user: rowUser, name: rowName, role: rowRole, loginAt: Date.now() };
+      CacheService.getScriptCache().put('sess_' + token, JSON.stringify(sessionObj), SESSION_TTL);
+      writeAuditLog(ss, sessionObj, 'LOGIN_SUCCESS', 'Role: ' + rowRole);
+      return out({ ok: true, token: token, user: sessionObj });
+    }
+  }
+  return out({ error: 'Tài khoản không tồn tại trên hệ thống' });
+}
+
+function verifySession(token) {
+  if (!token) return null;
+  var raw = CacheService.getScriptCache().get('sess_' + String(token));
+  if (!raw) return null;
+  var sess = JSON.parse(raw);
+  // Gia hạn phiên tự động mỗi khi thao tác
+  CacheService.getScriptCache().put('sess_' + String(token), raw, SESSION_TTL);
+  return sess;
+}
+
+function requireRole(sess, minRole) {
+  if ((ROLE_LEVEL[sess.role] || 0) < (ROLE_LEVEL[minRole] || 99)) {
+    throw new Error('FORBIDDEN: Tài khoản (' + sess.role + ') không đủ quyền thực hiện thao tác này.');
+  }
+}
+
+function enforceWritePermission(sess, tabName) {
+  if (sess.role === 'admin' || sess.role === 'owner') return true;
+  // Nhân viên (staff) chỉ được phép ghi dữ liệu phát sinh từ bán hàng tại quầy & chốt ca
+  var staffAllowed = ['Ban', 'DonHang', 'BaoCao', 'Kho', 'DuLieu'];
+  if (staffAllowed.indexOf(tabName) === -1) {
+    throw new Error('FORBIDDEN: Nhân viên không được phép chỉnh sửa bảng ' + tabName);
+  }
+  return true;
+}
+
+function sanitizeStateForStaff(values) {
+  try {
+    var rawJson = values.slice(1).map(function (r) { return r[0] || ''; }).join('');
+    var state = JSON.parse(rawJson);
+    // Ẩn toàn bộ dữ liệu tài chính nhạy cảm & lịch sử nhập kho khỏi máy nhân viên
+    state.REPORTS = [];
+    state.IMPORTS = [];
+    state.ORDERS = [];
+    if (state.LOTS) {
+      state.LOTS = state.LOTS.map(function (l) {
+        var copy = Object.assign({}, l);
+        delete copy.cost;
+        return copy;
+      });
+    }
+    if (state.GRP) {
+      Object.keys(state.GRP).forEach(function (k) {
+        delete state.GRP[k].cost;
+      });
+    }
+    var cleanJson = JSON.stringify(state);
+    var outRows = [['JSON']];
+    for (var i = 0; i < cleanJson.length; i += 45000) {
+      outRows.push([cleanJson.slice(i, i + 45000)]);
+    }
+    return outRows;
+  } catch (e) {
+    return values;
+  }
+}
+
+function writeAuditLog(ss, sess, action, detail) {
+  try {
+    var sh = ss.getSheetByName('NhatKyBaoMat');
+    if (!sh) {
+      sh = ss.insertSheet('NhatKyBaoMat');
+      sh.appendRow(['Thời gian', 'Tài khoản', 'Vai trò', 'Hành động', 'Chi tiết']);
+    }
+    sh.appendRow([
+      Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm:ss'),
+      sess.user || '',
+      sess.role || '',
+      action,
+      detail || ''
+    ]);
+  } catch (e) {}
+}
+
+function out(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+`;
 
 async function linkSheet(rawUrl,rawWebApp,rawToken){
   if(ROLE==='staff')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được liên kết file Google Sheet');
@@ -2377,14 +2631,38 @@ async function linkSheet(rawUrl,rawWebApp,rawToken){
 function openSheet(){
   if(ROLE==='staff')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được liên kết file Google Sheet');
   const s=SHEET;
-  openM('<h3>Google Sheet của quán</h3>'+(s?`<p>Đang liên kết: <b>${esc(s.title)}</b>${s.id?` · <a href="https://docs.google.com/spreadsheets/d/${esc(s.id)}" target="_blank" rel="noopener" style="color:var(--gt)">Mở file Google Sheet</a>`:''}</p><p class="muted" style="margin-top:8px">${s.ready?'Mỗi lần lưu hoặc xóa trong trang đều tự động đồng bộ lên Google Sheet.':'Trang vừa được mở lại nên chưa đồng bộ. Hãy khôi phục dữ liệu từ Sheet, hoặc ghi đè Sheet bằng dữ liệu đang có trong trang.'}</p>`+(s.ready?'<div class="acts"><button class="btn" id="gsunlink">Ngắt liên kết</button><button class="btn d" id="gsresync">Đồng bộ lại ngay</button></div>':'<div class="acts"><button class="btn o" id="gsrest">Khôi phục từ Sheet</button><button class="btn d" id="gsover">Ghi đè bằng dữ liệu hiện tại</button></div>'):
+  const codeBlock=`<div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="color:var(--gt);font-weight:600;font-size:13px">Mã Apps Script bảo mật (Phân quyền Server + Token + Nhật ký)</span>
+      <button type="button" id="togglecode" style="color:var(--mut);font-size:12px;text-decoration:underline">Thu gọn / Mở rộng</button>
+    </div>
+    <div id="codewrap">
+      <div class="codebox" id="ascode" style="max-height:210px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="btn g" id="copycode" style="height:36px;font-size:12px;padding:0 14px">📋 Sao chép mã Apps Script</button>
+        <button type="button" class="btn o" id="dlcode" style="height:36px;font-size:12px;padding:0 14px">⬇ Tải file Code.gs</button>
+      </div>
+      <small style="display:block;margin-top:6px">Mẹo: Chỉ cần triển khai mã này <b>1 lần duy nhất</b> trên 1 Web App; khi đổi sang file Google Sheet khác, bạn chỉ cần dán Link Sheet mới ở mục 1 mà không cần tạo lại Web App.</small>
+    </div>
+  </div>`;
+
+  openM('<h3>Google Sheet của quán</h3>'+(s?`<p>Đang liên kết: <b>${esc(s.title)}</b>${s.id?` · <a href="https://docs.google.com/spreadsheets/d/${esc(s.id)}" target="_blank" rel="noopener" style="color:var(--gt)">Mở file Google Sheet</a>`:''}</p>
+  <p class="muted" style="margin-top:6px">${s.ready?'Mỗi lần lưu hoặc xóa trong trang đều tự động đồng bộ lên Google Sheet.':'Trang vừa được mở lại nên chưa đồng bộ. Hãy khôi phục dữ liệu từ Sheet, hoặc ghi đè Sheet bằng dữ liệu đang có trong trang.'}</p>
+  <div style="margin-top:12px;background:var(--bg);padding:12px;border-radius:12px;border:1px solid var(--line)">
+    <label for="gswitch" style="margin-top:0">Đổi nhanh sang file Google Sheet khác (giữ nguyên Web App URL)</label>
+    <div style="display:flex;gap:8px;margin-top:6px">
+      <input id="gswitch" placeholder="Dán Link hoặc ID file Google Sheet mới..." style="height:40px">
+      <button type="button" class="btn o" id="gsswitchbtn" style="height:40px;padding:0 14px;font-size:13px;white-space:nowrap">Đổi Sheet</button>
+    </div>
+  </div>
+  ${codeBlock}
+  `+(s.ready?'<div class="acts"><button class="btn" id="gsunlink">Ngắt liên kết</button><button class="btn d" id="gsresync">Đồng bộ lại ngay</button></div>':'<div class="acts"><button class="btn o" id="gsrest">Khôi phục từ Sheet</button><button class="btn d" id="gsover">Ghi đè bằng dữ liệu hiện tại</button></div>'):
   `<p class="muted">Kết nối file Google Sheet của quán để tự động sao lưu các tab <b>TaiKhoan, Kho, ThucDon, Ban, DonHang, BaoCao, DuLieu</b>.</p>
   <label for="gsurl">1. Link hoặc ID file Google Sheet</label>
   <input id="gsurl" placeholder="https://docs.google.com/spreadsheets/d/...">
-  <label for="gswapp">2. URL Google Apps Script Web App (Khuyên dùng · không cần Token)</label>
+  <label for="gswapp">2. URL Google Apps Script Web App (Khuyên dùng · hỗ trợ xác thực Token)</label>
   <input id="gswapp" placeholder="https://script.google.com/macros/s/.../exec">
-  <div style="margin-top:6px"><button type="button" id="togglecode" style="color:var(--gt);font-weight:600;font-size:12px;text-decoration:underline">Xem &amp; sao chép mã Apps Script dán vào Google Sheet</button></div>
-  <div id="codewrap" hidden><div class="codebox" id="ascode"></div><button type="button" class="btn g" id="copycode" style="height:34px;font-size:12px;padding:0 12px;margin-top:6px">Sao chép mã Apps Script</button></div>
+  ${codeBlock}
   <label for="gstok">Hoặc Google OAuth Access Token (nếu dùng trực tiếp API v4)</label>
   <input id="gstok" type="password" placeholder="ya29.a0...">
   <div class="acts"><button class="btn" id="mc">Đóng</button><button class="btn d" id="gslink">Liên kết Google Sheet</button></div>`));
@@ -2393,7 +2671,9 @@ function openSheet(){
 $('#gsbtn').onclick=openSheet;
 MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||ROLE==='staff')return;
   if(b.id==='togglecode'){$('#codewrap').hidden=!$('#codewrap').hidden}
-  else if(b.id==='copycode'){try{await navigator.clipboard.writeText(APPS_SCRIPT_CODE);toast('Đã sao chép mã Apps Script')}catch(_){toast('Không thể tự sao chép, hãy bôi đen và Ctrl+C')}}
+  else if(b.id==='copycode'){try{await navigator.clipboard.writeText(APPS_SCRIPT_CODE);toast('Đã sao chép mã Apps Script bảo mật')}catch(_){toast('Không thể tự sao chép, hãy bôi đen và Ctrl+C')}}
+  else if(b.id==='dlcode'){const blob=new Blob([APPS_SCRIPT_CODE],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Code.gs';a.click();URL.revokeObjectURL(a.href);toast('Đã tải xuống file Code.gs')}
+  else if(b.id==='gsswitchbtn'){const nw=$('#gswitch')?.value.trim();if(!nw)return toast('Vui lòng dán Link hoặc ID file Google Sheet mới');await linkSheet(nw,SHEET?.url||'',SHEET?.token||'')}
   else if(b.id==='gslink')linkSheet($('#gsurl').value,$('#gswapp').value,$('#gstok').value);
   else if(b.id==='gsunlink'){SHEET=null;DIRTY.clear();persist();closeM();drawGs();toast('Đã ngắt liên kết · dữ liệu trên file Google Sheet được giữ nguyên')}
   else if(b.id==='gsresync'){closeM();await syncAllNow()}
@@ -2404,7 +2684,7 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||
 window.addEventListener('pagehide', saveLocalState);
 window.addEventListener('beforeunload', saveLocalState);
 
-applyShop();drawLogin();if(!loadLocalState()){drawCats();drawFavs();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');}tick();
+(async()=>{applyShop();drawLogin();if(!(await loadLocalState())){drawCats();drawFavs();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');}tick();})();
 /* tự đọc ảnh QR đã tải lên từ trước nhưng chưa có ngân hàng/STK */
 setTimeout(()=>{['owner','admin'].forEach(async r=>{const bk=getBankForRole(r);
   if(bk&&bk.bankQr&&!(resolveBankCode(bk)&&bk.bankAcc)){const res=await importBankQr(bk.bankQr,r);if(res.ok)toast('Đã tự đọc ảnh QR '+(r==='admin'?'Quản trị viên':'Chủ quán')+' · '+res.bank+' · STK '+res.p.acc)}})},1200);
