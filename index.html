@@ -431,7 +431,7 @@ $('#go').onclick=async()=>{
   FAIL=0;CUR=a;
   if(SHEET&&SHEET.url){
     try{
-      const lg=await gs('login',{user:a.user,passHash:a.h});
+      const lg=await gs('login',{user:a.user,name:a.name,role:a.role,salt:a.s,passHash:a.h});
       if(lg&&lg.payload&&lg.payload.token){SERVER_TOKEN=lg.payload.token;try{sessionStorage.setItem('nl_srv_tok',SERVER_TOKEN)}catch(_){}}
     }catch(_){}
   }
@@ -2166,9 +2166,31 @@ const persist=()=>{try{SHEET?localStorage.setItem('nl_sheet',JSON.stringify({id:
 const gsStatus=m=>{$('#gs').textContent=m};
 function drawGs(){$('#gsbtn').textContent=SHEET?'Google Sheet ✓':'Thêm Google Sheet';if(!SHEET)gsStatus('');else if(!SHEET.ready)gsStatus('Sheet: chưa đồng bộ');if(!$('#v-admin').hidden)drawAdmin()}
 
+async function ensureServerToken(){
+  if(!SHEET||!SHEET.url||!CUR)return false;
+  if(CUR.role!=='admin'&&CUR.role!=='owner')return false;
+  try{
+    const res=await fetch(SHEET.url,{
+      method:'POST',
+      redirect:'follow',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action:'login',spreadsheetId:SHEET.id,user:CUR.user,name:CUR.name,role:CUR.role,salt:CUR.s,passHash:CUR.h})
+    });
+    const data=JSON.parse(await res.text());
+    if(data&&data.token){
+      SERVER_TOKEN=data.token;
+      try{sessionStorage.setItem('nl_srv_tok',SERVER_TOKEN)}catch(_){}
+      return true;
+    }
+  }catch(_){}
+  return false;
+}
 async function gs(tool,input){
   if(!SHEET)throw new Error('Chưa cấu hình Google Sheet');
   if(SHEET.url){
+    if(tool!=='login'&&tool!=='logout'&&!SERVER_TOKEN&&CUR&&(CUR.role==='admin'||CUR.role==='owner')){
+      await ensureServerToken();
+    }
     let lastErr;
     for(let attempt=0;attempt<2;attempt++){
       try{
@@ -2181,7 +2203,12 @@ async function gs(tool,input){
         const text=await res.text();
         let data;
         try{data=JSON.parse(text);}catch(_){throw new Error('Apps Script phản hồi không hợp lệ (có thể đang khởi động lại)');}
-        if(data.error)throw new Error(data.error);
+        if(data.error){
+          if(attempt===0&&tool!=='login'&&/AUTH_REQUIRED/i.test(data.error)&&await ensureServerToken()){
+            continue;
+          }
+          throw new Error(data.error);
+        }
         return {payload:data};
       }catch(e){
         lastErr=e;
@@ -2499,25 +2526,35 @@ function doPost(e) {
 function handleLogin(ss, d) {
   var user = String(d.user || '').trim().toLowerCase();
   var passHash = String(d.passHash || '').trim();
+  var reqRole = String(d.role || '').trim();
+  var reqName = String(d.name || user).trim();
+  var reqSalt = String(d.salt || '').trim();
   if (!user || !passHash) {
     return out({ error: 'Thiếu thông tin đăng nhập' });
   }
 
   var sh = ss.getSheetByName('TaiKhoan');
-  if (!sh) {
-    return out({ error: 'Chưa khởi tạo tab TaiKhoan trên Google Sheet' });
-  }
-  var rows = sh.getDataRange().getValues();
+  var rows = sh ? sh.getDataRange().getValues() : [];
+  var hasAdminOrOwner = false;
+
   // Cấu trúc cột TaiKhoan: [user, name, role, salt, hash]
   for (var i = 1; i < rows.length; i++) {
     var rowUser = String(rows[i][0] || '').trim().toLowerCase();
+    var rowRole = String(rows[i][2] || 'staff').trim();
+    if (rowRole === 'admin' || rowRole === 'owner') hasAdminOrOwner = true;
+
     if (rowUser === user) {
       var rowName = String(rows[i][1] || user);
-      var rowRole = String(rows[i][2] || 'staff').trim();
       var rowHash = String(rows[i][4] || '').trim();
       if (rowHash && rowHash !== passHash) {
         writeAuditLog(ss, { user: user, role: 'unknown' }, 'LOGIN_FAILED', 'Sai mật khẩu');
         return out({ error: 'Sai tên đăng nhập hoặc mật khẩu' });
+      }
+      // Nếu dòng trên Sheet tạo tay chưa có hash, cập nhật bổ sung salt & hash lần đầu
+      if (!rowHash && passHash && sh) {
+        if (reqSalt) sh.getRange(i + 1, 4).setValue(reqSalt);
+        sh.getRange(i + 1, 5).setValue(passHash);
+        SpreadsheetApp.flush();
       }
       var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
       var sessionObj = { user: rowUser, name: rowName, role: rowRole, loginAt: Date.now() };
@@ -2526,6 +2563,26 @@ function handleLogin(ss, d) {
       return out({ ok: true, token: token, user: sessionObj });
     }
   }
+
+  // CHẾ ĐỘ KHỞI TẠO BAN ĐẦU: Nếu Sheet mới trống chưa có tài khoản Admin/Owner nào,
+  // tự động khởi tạo tab TaiKhoan và cấp quyền cho Admin/Owner đầu tiên đăng nhập
+  if (!hasAdminOrOwner && (reqRole === 'admin' || reqRole === 'owner')) {
+    if (!sh) {
+      sh = ss.insertSheet('TaiKhoan');
+    }
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(['Tên đăng nhập', 'Họ tên', 'Vai trò', 'Salt', 'Hash']);
+    }
+    sh.appendRow([user, reqName || user, reqRole, reqSalt, passHash]);
+    SpreadsheetApp.flush();
+
+    var initToken = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    var initSess = { user: user, name: reqName || user, role: reqRole, loginAt: Date.now() };
+    CacheService.getScriptCache().put('sess_' + initToken, JSON.stringify(initSess), SESSION_TTL);
+    writeAuditLog(ss, initSess, 'BOOTSTRAP_INIT', 'Khởi tạo tài khoản ' + reqRole + ' đầu tiên trên Sheet');
+    return out({ ok: true, token: initToken, user: initSess, bootstrapped: true });
+  }
+
   return out({ error: 'Tài khoản không tồn tại trên hệ thống' });
 }
 
@@ -2615,8 +2672,10 @@ async function linkSheet(rawUrl,rawWebApp,rawToken){
   rawToken=String(rawToken||'').trim();
   const m=rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/),id=m?m[1]:/^[a-zA-Z0-9_-]{20,}$/.test(rawUrl)?rawUrl:'';
   if(!id&&!rawWebApp)return toast('Vui lòng dán Link Google Sheet hoặc URL Web App Apps Script');
+  SERVER_TOKEN='';
+  try{sessionStorage.removeItem('nl_srv_tok')}catch(_){}
   SHEET={id,url:rawWebApp,token:rawToken,title:'Google Sheet',ready:false};
-  toast('Đang kết nối Google Sheet…');
+  toast('Đang kết nối & xác thực khởi tạo Google Sheet…');
   try{
     const info=await gs('get_spreadsheet',{spreadsheetId:id,fields:['properties.title','sheets.properties.title']}),p=(info&&info.payload)||{};
     const title=clean((p.properties&&p.properties.title)||'Google Sheet'),tabs=((p.sheets)||[]).map(x=>x.properties&&x.properties.title).filter(Boolean),need=TABS.filter(t=>!tabs.includes(t));
