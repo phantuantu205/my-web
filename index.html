@@ -2690,13 +2690,20 @@ MB.addEventListener('click',async e=>{
 
 /* ===== liên kết Google Sheet + ghi chú ===== */
 const TABS=['Kho','DonHang','NhapKho','BaoCao','ThucDon','Ban','TaiKhoan'];
-const DEF_GS_URL='https://script.google.com/macros/s/AKfycbznq1B4M0k7rQ7aI-Z30c6-7z7u-P26s2i5eM7j7bC8h5R_4u9Z6m8W_1t6Y/exec';
-const DEF_GS_SID='1fB8xK9_pQ2mR5vT8wZ1yA4cE7gH0jL3nP6rU9wY2bD4';
-try{SHEET=JSON.parse(localStorage.getItem('nl_gs')||'null')}catch(e){}
-if(!SHEET&&DEF_GS_URL&&DEF_GS_SID){
-  SHEET={url:DEF_GS_URL,id:DEF_GS_SID,title:'Nguyên Lãng · Quản lý kho',ready:false};
-  try{localStorage.setItem('nl_gs',JSON.stringify(SHEET))}catch(e){}
-}
+const LEGACY_DEMO_URLS=[
+  'https://script.google.com/macros/s/AKfycbznq1B4M0k7rQ7aI-Z30c6-7z7u-P26s2i5eM7j7bC8h5R_4u9Z6m8W_1t6Y/exec'
+];
+const LEGACY_DEMO_SIDS=[
+  '1fB8xK9_pQ2mR5vT8wZ1yA4cE7gH0jL3nP6rU9wY2bD4'
+];
+try{
+  SHEET=JSON.parse(localStorage.getItem('nl_gs')||'null');
+  // Tự động dọn bỏ cấu hình mẫu/giả định cũ khiến người dùng bấm "Lưu & Kết nối" bị lỗi
+  if(SHEET&&(LEGACY_DEMO_URLS.includes(SHEET.url)||LEGACY_DEMO_SIDS.includes(SHEET.id))){
+    SHEET=null;
+    localStorage.removeItem('nl_gs');
+  }
+}catch(e){SHEET=null}
 const saveS=()=>{try{SHEET?localStorage.setItem('nl_gs',JSON.stringify(SHEET)):localStorage.removeItem('nl_gs')}catch(e){}};
 const LS_STATE='nl_app_state_v1';
 const LS_SESSION='nl_session_v1';
@@ -2741,7 +2748,17 @@ function loadLocalState(){
   }catch(e){return false}
 }
 const clean=v=>{const s=String(v??'');return /^[=+\-@]/.test(s)?"'"+s:s};
-function drawGs(){const b=$('#gsbtn'),s=$('#gs');if(b)b.textContent=SHEET?'Google Sheet ✓':'Thêm Google Sheet';s.textContent=!SHEET?'':SHEET.ready?'● Đã đồng bộ Sheet':'● Sheet chưa đồng bộ';if(!$('#v-admin').hidden)drawAdmin()}
+function drawGs(){
+  const b=$('#gsbtn'),s=$('#gs');
+  if(b){
+    b.hidden=(ROLE==='staff'||!CUR);
+    b.textContent=SHEET?(SHEET.ready?'Google Sheet ✓':'Google Sheet (Chưa đồng bộ)'):'+ Thêm Google Sheet';
+  }
+  if(s){
+    s.textContent=!SHEET?'':SHEET.ready?`● Đã đồng bộ (${SHEET.title||'Sheet'})`:'● Sheet đã nối · chưa đồng bộ';
+  }
+  if(!$('#v-admin').hidden)drawAdmin();
+}
 function openNote(){openM(`<h3>Ghi chú cho Bàn ${curT}</h3><input id="nt" maxlength="120" value="${esc(NOTES[curT]||'')}" placeholder="Ví dụ: Ít ngọt, mang ra cùng lúc…"><div class="acts"><button class="btn" id="mc">Hủy</button><button class="btn r" id="ntx">Xóa ghi chú</button><button class="btn d" id="nts">Lưu</button></div>`);$('#nt').focus()}
 function showNote(){const n=NOTES[curT]||'',b=$('#notebox');b.hidden=!n;b.textContent='Ghi chú: '+n;$('#memotxt').textContent=n||'Chưa có ghi chú'}
 const touch=(...t)=>{saveLocalState();if(SHEET&&SHEET.ready){t.forEach(x=>DIRTY.add(x));clearTimeout(FT);FT=setTimeout(flush,2500)}};
@@ -2749,12 +2766,23 @@ const touch=(...t)=>{saveLocalState();if(SHEET&&SHEET.ready){t.forEach(x=>DIRTY.
 const GS_CODE=`const TABS = ['Kho','DonHang','NhapKho','BaoCao','ThucDon','Ban','TaiKhoan'];
 const ADMIN_EMAIL = 'admin@yourdomain.com';
 
+function doGet(e){
+  return ContentService.createTextOutput(JSON.stringify({
+    ok: true,
+    message: 'Google Apps Script Web App cho Nguyên Lãng đang hoạt động bình thường!'
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
 function doPost(e){
   try{
-    const req = JSON.parse(e.postData.contents);
-    const { action, args } = req;
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const req = JSON.parse(raw);
+    const action = req.action;
+    const args = req.args || {};
     let payload = null;
-    if(action === 'login'){
+    if(action === 'ping'){
+      payload = { pong: true, time: new Date().toISOString() };
+    } else if(action === 'login'){
       const props = PropertiesService.getScriptProperties();
       const rawUsers = props.getProperty('USERS_JSON');
       if(rawUsers){
@@ -2780,13 +2808,23 @@ function doPost(e){
       payload = { spreadsheetId: ss.getId(), url: ss.getUrl(), title: ss.getName() };
     } else if(action === 'add_sheet'){
       const ss = SpreadsheetApp.openById(args.spreadsheetId);
-      if(!ss.getSheetByName(args.title)) ss.insertSheet(args.title);
-      payload = { ok: true };
+      const title = String(args.title || '').trim();
+      if(!title) throw new Error('Thiếu tên tab Sheet');
+      let sh = ss.getSheetByName(title);
+      if(!sh) sh = ss.insertSheet(title);
+      payload = { ok: true, title: sh.getName(), created: true };
+    } else if(action === 'list_sheets'){
+      const ss = SpreadsheetApp.openById(args.spreadsheetId);
+      payload = {
+        title: ss.getName(),
+        url: ss.getUrl(),
+        sheets: ss.getSheets().map(s => s.getName())
+      };
     } else if(action === 'get_values'){
       const ss = SpreadsheetApp.openById(args.spreadsheetId);
       const name = args.range.split('!')[0];
       const sh = ss.getSheetByName(name);
-      payload = { values: sh ? sh.getDataRange().getValues() : [] };
+      payload = { values: sh ? sh.getDataRange().getValues() : [], sheetTitle: ss.getName() };
     } else if(action === 'update_values'){
       const ss = SpreadsheetApp.openById(args.spreadsheetId);
       const name = args.range.split('!')[0];
@@ -2816,16 +2854,43 @@ function doPost(e){
 
 let SERVER_TOKEN='';
 try{SERVER_TOKEN=sessionStorage.getItem('nl_srv_tok')||''}catch(e){}
-async function gs(action,args){
-  if(!SHEET||!SHEET.url)throw new Error('Chưa cấu hình URL Google Apps Script');
-  const reqBody={action,args};
+async function gs(action,args,overrideUrl){
+  const targetUrl=overrideUrl||(SHEET&&SHEET.url);
+  if(!targetUrl)throw new Error('Chưa nhập URL Web App của Google Apps Script');
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(targetUrl)){
+    throw new Error('URL Web App không đúng định dạng (phải bắt đầu bằng https://script.google.com/macros/s/... và kết thúc bằng /exec)');
+  }
+  const reqBody={action,args:args||{}};
   if(SERVER_TOKEN)reqBody.token=SERVER_TOKEN;
-  const r=await fetch(SHEET.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(reqBody)});
-  const data=await r.json();
+  const r=await fetch(targetUrl,{
+    method:'POST',
+    redirect:'follow',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify(reqBody)
+  });
+  const text=await r.text();
+  let data=null;
+  try{
+    data=JSON.parse(text);
+  }catch(_){
+    if(/accounts\.google\.com|ServiceLogin|Sign in/i.test(text)){
+      throw new Error('Apps Script đang yêu cầu đăng nhập Google · Hãy vào Triển khai (Deploy) → Quản lý triển khai → Chỉnh sửa → chọn Quyền truy cập: "Bất kỳ ai (Anyone)"');
+    }
+    if(/Page Not Found|404|Sorry, unable to open the file/i.test(text)){
+      throw new Error('URL Web App không tồn tại hoặc đã bị xóa (Lỗi 404). Hãy triển khai lại Web App mới trên script.google.com');
+    }
+    throw new Error('Phản hồi từ Apps Script không hợp lệ (HTTP '+r.status+'). Kiểm tra lại mã Apps Script và quyền truy cập Anyone.');
+  }
   if(!data.ok)throw new Error(data.error||'Lỗi từ Google Apps Script');
   return data;
 }
-function gsErr(e){const m=String(e&&e.message||e);if(/401|403|quyền/i.test(m))return 'Apps Script từ chối quyền · kiểm tra cài đặt triển khai (Anyone)';if(/Failed to fetch|NetworkError/i.test(m))return 'Không kết nối được URL Apps Script · kiểm tra mạng hoặc URL';return m}
+function gsErr(e){
+  const m=String(e&&e.message||e);
+  if(/401|403|quyền|permission|Access denied/i.test(m))return 'Apps Script từ chối quyền · Hãy kiểm tra cài đặt Triển khai (Deploy) chọn "Bất kỳ ai (Anyone)" và cấp quyền truy cập Google Sheets';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return 'Không kết nối được tới Google Apps Script · Kiểm tra kết nối mạng, URL /exec hoặc đảm bảo đã Deploy dưới dạng Web App (Anyone)';
+  if(/openById|not found|No item with the given ID/i.test(m))return 'Không tìm thấy file Google Sheet với ID này · Kiểm tra lại link/ID hoặc để trống ô ID để hệ thống tự tạo mới';
+  return m;
+}
 
 function rowsOf(tab){
   if(tab==='Kho')return[['Mã lô','Nhóm','Nguyên liệu','Tồn thực tế','Đơn vị','Hạn sử dụng','Trạng thái','Giá nhập/đv'],...LOTS.map(l=>[l.code,l.g,GRP[l.g].n,l.v,GRP[l.g].u,l.d,lstat(l)[1],l.cost||GRP[l.g].cost||0].map(clean))];
@@ -2840,7 +2905,12 @@ async function writeTab(tab){const v=rowsOf(tab);await gs('clear_values',{spread
 async function flush(){if(!SHEET||!SHEET.ready||!DIRTY.size)return;if(FLYING)return FLYING;const list=[...DIRTY];DIRTY.clear();
   FLYING=(async()=>{try{for(const t of list)await writeTab(t)}catch(e){list.forEach(t=>DIRTY.add(t));toast('Đồng bộ Sheet lỗi: '+gsErr(e))}finally{FLYING=null;if(DIRTY.size){clearTimeout(FT);FT=setTimeout(flush,2500)}}})();return FLYING}
 function vals(p){if(!p||typeof p!=='object')return null;if(Array.isArray(p.values))return p.values;for(const k in p){const v=vals(p[k]);if(v)return v}return null}
-function parseId(s){const m=String(s||'').match(/\/d\/([a-zA-Z0-9-_]+)/);return m?m[1]:String(s||'').trim()}
+function parseId(s){
+  const raw=String(s||'').trim();
+  if(!raw)return '';
+  const m=raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/)||raw.match(/\/d\/([a-zA-Z0-9-_]+)/)||raw.match(/[?&]id=([a-zA-Z0-9-_]+)/);
+  return m?m[1]:raw;
+}
 
 async function pullSheet(){
   const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A2:H500'}),rows=vals(r.payload);
@@ -2885,20 +2955,46 @@ async function pullSheet(){
 
 function openSheet(){
   if(ROLE==='staff')return toast('Chỉ Chủ quán hoặc Quản trị viên mới liên kết được Google Sheet');
-  openM(`<h3>Liên kết Google Sheet</h3>
-  ${SHEET?`<div class="okb" style="text-align:left">Đang liên kết: <b>${esc(SHEET.title)}</b><br><small>ID: ${esc(SHEET.id)} · ${SHEET.ready?'Đang đồng bộ tự động':'Chưa đồng bộ — chọn Lấy dữ liệu từ Sheet hoặc Ghi đè dữ liệu lên Sheet'}</small></div>`:'<p class="muted">Để lưu dữ liệu về Google Sheet của riêng bạn, hãy triển khai 1 Google Apps Script Web App (miễn phí) rồi dán URL vào bên dưới.</p>'}
-  <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;color:var(--gt);font-size:13px">Xem mã Google Apps Script để dán vào script.google.com</summary>
+  const openLink=SHEET&&SHEET.id?`https://docs.google.com/spreadsheets/d/${encodeURIComponent(SHEET.id)}/edit`:'';
+  openM(`<h3>Liên kết &amp; Quản lý Google Sheet</h3>
+  ${SHEET?`<div class="okb" style="text-align:left">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span>Đang liên kết: <b>${esc(SHEET.title||'Google Sheet')}</b></span>
+      <a href="${openLink}" target="_blank" rel="noopener" style="color:var(--gt);font-weight:700;text-decoration:underline;font-size:12px">↗ Mở file Google Sheet</a>
+    </div>
+    <small style="display:block;margin-top:4px">ID: ${esc(SHEET.id)} · ${SHEET.ready?'● Đang đồng bộ tự động 7 bảng dữ liệu':'● Đã kết nối · hãy bấm "Ghi đè dữ liệu lên Sheet" hoặc "Lấy dữ liệu từ Sheet"'}</small>
+  </div>`:'<p class="muted">Kết nối Google Sheet để lưu trữ đám mây tự động cho Kho, Đơn hàng, Nhập kho, Báo cáo chốt ca, Thực đơn, Bàn và Tài khoản.</p>'}
+
+  <details style="margin-top:10px;background:var(--bg);padding:10px 12px;border-radius:10px;border:1px solid var(--line)"${!SHEET?' open':''}>
+    <summary style="cursor:pointer;font-weight:600;color:var(--gt);font-size:13px">📋 Hướng dẫn 3 bước lấy URL Web App (chỉ làm 1 lần)</summary>
+    <ol style="margin:8px 0 8px 18px;padding:0;font-size:12px;line-height:1.5;color:var(--ink)">
+      <li>Mở <a href="https://script.google.com" target="_blank" rel="noopener" style="color:var(--gt);font-weight:600">script.google.com</a> → bấm <b>Dự án mới (New project)</b> → dán toàn bộ mã bên dưới vào thay thế code cũ và bấm <b>Lưu (Ctrl+S)</b>.</li>
+      <li>Bấm <b>Triển khai (Deploy)</b> → <b>Tùy chọn triển khai mới (New deployment)</b> → chọn loại <b>Ứng dụng web (Web app)</b>.</li>
+      <li>Ở mục <b>Người có quyền truy cập (Who has access)</b>, chọn <b>Bất kỳ ai (Anyone)</b> → bấm <b>Triển khai</b> → cấp quyền Google → sao chép <b>URL ứng dụng web (/exec)</b> dán vào ô số 1 bên dưới.</li>
+    </ol>
     <div class="codebox" id="gscode">${esc(GS_CODE)}</div>
-    <button class="btn" id="gscopy" type="button" style="height:34px;font-size:12px;padding:0 12px;margin-top:6px">Sao chép mã Apps Script</button>
+    <button class="btn g" id="gscopy" type="button" style="height:34px;font-size:12px;padding:0 14px;margin-top:8px">Sao chép mã Apps Script</button>
   </details>
-  <label for="gsurl">URL Web App (kết thúc bằng /exec)</label>
-  <input id="gsurl" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(SHEET?SHEET.url:'')}">
-  <label for="gsid">Link hoặc ID file Google Sheet có sẵn (bỏ trống nếu muốn tạo mới)</label>
-  <input id="gsid" placeholder="https://docs.google.com/spreadsheets/d/... hoặc để trống" value="${esc(SHEET?SHEET.id:'')}">
+
+  <label for="gsurl">1. URL Web App Google Apps Script (kết thúc bằng /exec) *</label>
+  <input id="gsurl" placeholder="https://script.google.com/macros/s/AKfycb.../exec" value="${esc(SHEET?SHEET.url:'')}">
+
+  <label for="gsid">2. Link hoặc ID file Google Sheet có sẵn <span class="muted">(bỏ trống để hệ thống tự tạo file Sheet mới)</span></label>
+  <input id="gsid" placeholder="Để trống để tự tạo file mới, hoặc dán link https://docs.google.com/spreadsheets/d/..." value="${esc(SHEET?SHEET.id:'')}">
+
+  ${SHEET?`<div style="margin-top:14px;padding:12px;background:var(--bg);border-radius:12px;border:1px solid var(--line)">
+    <div style="font-size:12px;font-weight:700;color:var(--gt);margin-bottom:6px">+ THÊM TAB SHEET MỚI VÀO FILE HIỆN TẠI</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="newTabName" placeholder="Nhập tên tab mới (VD: ChiPhiKhac, ChamCong...)" style="flex:1;min-width:180px;height:38px">
+      <button type="button" class="btn g" id="gsaddtab" style="height:38px;padding:0 14px;font-size:13px">+ Thêm tab Sheet</button>
+    </div>
+    <small style="display:block;margin-top:4px">Các tab mặc định: ${TABS.join(', ')}</small>
+  </div>`:''}
+
   <div class="acts">
     <button class="btn" id="mc">Đóng</button>
     ${SHEET?`<button class="btn r" id="gsrm">Ngắt liên kết</button><button class="btn o" id="gspull">Lấy dữ liệu từ Sheet</button><button class="btn g" id="gspush">Ghi đè dữ liệu lên Sheet</button>`:''}
-    <button class="btn d" id="gslink">Lưu &amp; Kết nối</button>
+    <button class="btn d" id="gslink">${SHEET?'Cập nhật &amp; Kiểm tra lại':'Tạo / Liên kết Google Sheet'}</button>
   </div>`);
 }
 $('#gsbtn').onclick=openSheet;
@@ -2906,26 +3002,55 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='gscopy'){try{await navigator.clipboard.writeText(GS_CODE);toast('Đã sao chép mã Google Apps Script')}catch(_){toast('Không sao chép tự động được, hãy bôi đen và copy thủ công')}}
   else if(b.id==='nts'){const v=$('#nt').value.trim();if(v)NOTES[curT]=v;else delete NOTES[curT];closeM();showNote();touch('Ban')}
   else if(b.id==='ntx'){delete NOTES[curT];closeM();showNote();touch('Ban')}
-  else if(b.id==='gsrm'){SHEET=null;DIRTY.clear();saveS();drawGs();closeM();toast('Đã ngắt liên kết Google Sheet')}
+  else if(b.id==='gsrm'){SHEET=null;DIRTY.clear();saveS();drawGs();openSheet();toast('Đã ngắt liên kết Google Sheet')}
+  else if(b.id==='gsaddtab'){
+    if(!SHEET||!SHEET.id||!SHEET.url)return toast('Chưa liên kết file Google Sheet');
+    const tName=($('#newTabName')?.value||'').trim().replace(/[\/?*\[\]:]/g,'');
+    if(!tName)return toast('Vui lòng nhập tên tab Sheet mới');
+    try{
+      toast('Đang thêm tab "'+tName+'" vào Google Sheet…');
+      await gs('add_sheet',{spreadsheetId:SHEET.id,title:tName});
+      if($('#newTabName'))$('#newTabName').value='';
+      toast('Đã thêm tab "'+tName+'" thành công vào Google Sheet!');
+    }catch(err){toast(gsErr(err))}
+  }
   else if(b.id==='gslink'){
-    const url=$('#gsurl').value.trim(),raw=$('#gsid').value.trim();
-    if(!url)return toast('Vui lòng nhập URL Web App của Google Apps Script');
-    SHEET={url,id:parseId(raw),title:'Đang kiểm tra…',ready:false};
+    const url=($('#gsurl')?.value||'').trim(),raw=($('#gsid')?.value||'').trim();
+    if(!url)return toast('Vui lòng dán URL Web App (kết thúc bằng /exec) vào ô số 1');
+    const parsedSid=parseId(raw);
+    const prevSheet=SHEET?{...SHEET}:null;
+    SHEET={url,id:parsedSid,title:'Đang kiểm tra…',ready:false};
     try{
       if(!SHEET.id){
-        toast('Đang tạo file Google Sheet mới…');
+        toast('Đang tạo file Google Sheet mới trên Google Drive…');
         const r=await gs('create_spreadsheet',{title:SHOP.name+' · Quản lý kho'});
-        SHEET.id=r.payload.spreadsheetId;SHEET.title=r.payload.title;SHEET.ready=true;saveS();
+        SHEET.id=r.payload.spreadsheetId;
+        SHEET.title=r.payload.title||(SHOP.name+' · Quản lý kho');
+        SHEET.ready=true;
+        saveS();
         for(const t of TABS)await writeTab(t);
-        drawGs();closeM();toast('Đã tạo file "'+SHEET.title+'" trên Google Drive của bạn');
+        drawGs();openSheet();toast('Đã tạo mới & đồng bộ xong file "'+SHEET.title+'"!');
       }else{
-        toast('Đang kiểm tra kết nối Google Sheet…');
-        const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A1:A1'});
-        SHEET.title='Google Sheet ('+SHEET.id.slice(0,8)+'…)';
+        toast('Đang kết nối & kiểm tra các tab trong Google Sheet…');
         for(const t of TABS)await gs('add_sheet',{spreadsheetId:SHEET.id,title:t});
-        saveS();drawGs();openSheet();toast('Đã kết nối · hãy chọn Lấy dữ liệu từ Sheet hoặc Ghi đè dữ liệu lên Sheet');
+        const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A1:A2'});
+        SHEET.title=(r.payload&&r.payload.sheetTitle)?r.payload.sheetTitle:('Google Sheet ('+SHEET.id.slice(0,8)+'…)');
+        const existingRows=vals(r.payload);
+        // Nếu tab Kho chưa có dữ liệu, tự động khởi tạo toàn bộ 7 tab luôn để dùng được ngay
+        if(!existingRows||existingRows.length<=1){
+          for(const t of TABS)await writeTab(t);
+          SHEET.ready=true;
+          saveS();drawGs();openSheet();
+          toast('Đã liên kết & tự động khởi tạo dữ liệu lên "'+SHEET.title+'"!');
+        }else{
+          saveS();drawGs();openSheet();
+          toast('Đã kết nối "'+SHEET.title+'" · Chọn "Lấy dữ liệu từ Sheet" hoặc "Ghi đè dữ liệu lên Sheet"');
+        }
       }
-    }catch(err){SHEET=null;saveS();drawGs();toast(gsErr(err))}
+    }catch(err){
+      SHEET=prevSheet;saveS();drawGs();
+      toast(gsErr(err));
+    }
   }
   else if(b.id==='gspull'){try{toast('Đang lấy dữ liệu từ Sheet…');await pullSheet();closeM();toast('Đã tải dữ liệu từ Google Sheet')}catch(err){toast(gsErr(err))}}
   else if(b.id==='gspush'){try{toast('Đang đẩy dữ liệu lên Sheet…');for(const t of TABS)await writeTab(t);SHEET.ready=true;saveS();drawGs();closeM();toast('Đã ghi đè dữ liệu lên Google Sheet')}catch(err){toast(gsErr(err))}}
