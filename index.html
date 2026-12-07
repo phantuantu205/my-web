@@ -224,7 +224,7 @@ main{padding:0 32px 24px}
   </header>
 
   <div id="v-pos">
-    <div class="title"><div><h1>Bán hàng tại quầy</h1><p>Chọn nhanh · Tùy chỉnh một chạm · Mục tiêu dưới 15 giây / đơn</p></div><div class="sp"></div>
+    <div class="title"><div><h1>Bán hàng tại quầy</h1></div><div class="sp"></div>
       <button class="outline" id="shiftbtn">Chốt ca &amp; Bàn giao quầy</button><span class="pill">●&nbsp; Hệ thống hoạt động</span></div>
     <main><div class="pos">
       <div class="card">
@@ -278,7 +278,7 @@ main{padding:0 32px 24px}
         <div class="card"><h3 style="font-size:21px">Tài khoản, tên quán &amp; Gemini AI</h3><p class="muted" style="margin:0">Tạo lại hoặc đặt lại mật khẩu cho chủ quán, tạo tài khoản nhân viên, đổi tên quán và cấu hình Gemini API Key.</p><button class="btn d" id="adset" style="margin-top:16px">Mở cài đặt &amp; quản lý tài khoản</button></div>
         <div class="card"><h3 style="font-size:21px">Google Sheet</h3><p class="muted" style="margin:0">Liên kết file Sheet của quán để lưu dữ liệu và lấy lại danh sách tài khoản chủ quán.</p><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px"><button class="btn d" id="adgs">Liên kết Google Sheet</button><button class="btn o" id="adrest">Khôi phục tài khoản từ Sheet</button></div></div>
         <div class="card"><h3 style="font-size:21px">Bảng giá đồ uống (Size S, M, L)</h3><p class="muted" style="margin:0">Điều chỉnh trực tiếp giá bán cho từng size S, M, L của từng món đồ uống.</p><button class="btn d" id="adprice" style="margin-top:16px">Chỉnh sửa giá size S, M, L</button></div>
-        <div class="card"><h3 style="font-size:21px">Ví điện tử &amp; QR Quyên Góp Quản Trị Viên</h3><p class="muted" style="margin:0">Thiết lập mã QR, STK và ví điện tử (MoMo / ZaloPay) tách biệt với quầy bán hàng — chỉ dành riêng cho quyên góp Quản trị viên.</p><button class="btn d" id="adbank" style="margin-top:16px">Cài đặt Ví &amp; QR Quyên góp QTV</button></div>
+        <div class="card"><h3 style="font-size:21px">Ví điện tử &amp; QR Quyên Góp Quản Trị Viên</h3><p class="muted" style="margin:0">Thiết lập mã QR, STK và ví điện tử (MoMo / ZaloPay) để nhận quyên góp tùy tâm cho Quản trị viên.</p><button class="btn d" id="adbank" style="margin-top:16px">Cài đặt Ví &amp; QR Quyên góp QTV</button></div>
       </div>
     </main>
   </div>
@@ -390,8 +390,7 @@ function short(u){for(const g in u)if(u[g]>avail(g))return g;return null}
 /* ===== bàn + đơn hàng ===== */
 let order=[
   {n:'Cà phê sữa',p:30000,o:'M · 50% đường · Vừa đá · Không topping',q:1,r:need('Cà phê sữa',1,0)},
-  {n:'Trà sữa',p:30000,o:'M · 100% đường · Ít đá · Không topping',q:1,r:need('Trà sữa',1,0)},
-  {n:'Sương dâu',p:15000,o:'M · 50% đường · Vừa đá · Không topping',q:1,r:{ly:1}}
+  {n:'Trà sữa',p:30000,o:'M · 100% đường · Ít đá · Không topping',q:1,r:need('Trà sữa',1,0)}
 ];
 let TBL=Array.from({length:20},(_,i)=>({id:i+1,order:[]})),curT=12;TBL[11].order=order;
 const tb=id=>TBL.find(t=>t.id===id),ordOf=t=>t.id===curT?order:t.order;
@@ -589,7 +588,6 @@ function renderPayBody(tot){
             </div>
             ${qrInfo.isDynamic?'<div style="margin-top:8px;background:var(--lime);color:var(--limeT);padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600">✓ Mã VietQR Chủ quán tự động điền sẵn '+money(tot)+' khi khách quét</div>':'<small style="display:block;margin-top:6px;color:var(--amberT)">⚠ Đang dùng ảnh QR tĩnh (chưa đọc được ngân hàng/STK từ ảnh nên app ngân hàng chưa tự điền số tiền · hãy tải ảnh QR VietQR rõ nét hoặc chọn ngân hàng và nhập STK).</small>'}
           `:'<p class="muted" style="margin-top:8px">Chủ quán chưa cài đặt thông tin tài khoản ngân hàng nhận tiền bán hàng.</p>'}
-          <small style="display:block;margin-top:8px;color:var(--mut)">Lưu ý: Mã QR của Quản trị viên được tách biệt hoàn toàn vì chỉ dùng cho quyên góp Quản trị viên.</small>
         </div>
       </div>`;
     }
@@ -806,9 +804,13 @@ MB.addEventListener('input',e=>{
   if(e.target.id==='donateAmtIn'){
     DONATE_AMT=Math.max(0,parseFloat(e.target.value)||0);
     const bk=SHOP.bankAdminRole;
-    const qi=getDisplayQr(bk,DONATE_AMT,'Quyen gop ung ho Quan tri vien');
-    const box=$('#donateQrPrev');
-    if(box)box.innerHTML=qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc(qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="donate" title="Bấm để phóng to mã QR quyên góp" alt="Mã QR Quyên góp Quản trị viên">`:'<span>Chưa có ảnh QR</span>';
+    if(DONATE_MODE==='wallet'){
+      const wq=getWalletQr(bk,DONATE_AMT,'Quyen gop ung ho Quan tri vien'),box=$('#donateWalletPrev');
+      if(box)box.innerHTML=wq.src?`<img src="${wq.src}" data-zoomqr="donate-wallet" title="Bấm để phóng to mã QR ví" alt="Mã QR ví quyên góp">`:'<span>Chưa có ảnh QR ví</span>';
+    }else{
+      const qi=getDisplayQr(bk,DONATE_AMT,'Quyen gop ung ho Quan tri vien'),box=$('#donateQrPrev');
+      if(box)box.innerHTML=qi.src?`<img src="${qi.src}"${qi.fallback?` data-fb="${esc(qi.fallback)}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="donate" title="Bấm để phóng to mã QR quyên góp" alt="Mã QR Quyên góp Quản trị viên">`:'<span>Chưa có ảnh QR</span>';
+    }
     return;
   }
   if(e.target.id==='cashIn'){
@@ -953,7 +955,7 @@ function openQrZoom(mode){
   const transferNote=isDonate?'Quyen gop ung ho Quan tri vien':(amt>0?`Ban ${curT} Don ${String(seq).padStart(3,'0')}`:SHOP.name);
   const qrInfo=isOwnerWallet?{fallback:'',...getWalletQr(bk,amt,transferNote)}:getDisplayQr(bk,amt,transferNote);
   if(!bk||!qrInfo.src)return toast('Chưa có mã QR để phóng to');
-  const roleTag=isDonate?'MÃ QR QUYÊN GÓP QUẢN TRỊ VIÊN (TÁCH BIỆT)':isOwnerWallet?`VÍ ĐIỆN TỬ CHỦ QUÁN (${(bk.walletName||'MOMO').toUpperCase()})`:'TÀI KHOẢN BÁN HÀNG CHỦ QUÁN';
+  const roleTag=isDonate?'MÃ QR QUYÊN GÓP QUẢN TRỊ VIÊN (TÙY TÂM)':isOwnerWallet?`VÍ ĐIỆN TỬ CHỦ QUÁN (${(bk.walletName||'MOMO').toUpperCase()})`:'TÀI KHOẢN BÁN HÀNG CHỦ QUÁN';
   QZ.innerHTML=`<div class="qr-zoom-box" role="dialog" aria-modal="true">
     <div style="font-size:12px;font-weight:700;color:#286548;letter-spacing:.4px">${esc(SHOP.name.toUpperCase())} · ${roleTag}</div>
     ${amt>0?`<div style="font-size:26px;font-weight:700;color:#286548;margin-top:4px">${money(amt)}</div>`:''}
@@ -1374,11 +1376,11 @@ $('#simr').onclick=()=>{SIM=0;tick();scan('quiet');toast('Đã quay về ngày t
 
 /* ===== trạng thái lưu trữ + tài khoản + tên quán + Gemini ===== */
 let SHEET=null,DIRTY=new Set(),FT=null,FLYING=null,MCPNS=null;
-let GEM_KEY='',GEM_MODEL='gemini-4-hydrogen';
+let GEM_KEY='',GEM_MODEL='gemini-2.5-flash';
 const GEM_MODELS=[
-  {id:'gemini-4-hydrogen',name:'Gemini 4 Hydrogen (Nhanh, mặc định)'},
-  {id:'gemini-4-hydrogen-thinking',name:'Gemini 4 Hydrogen Thinking (Suy luận từng bước)'},
-  {id:'gemini-4-carbon',name:'Gemini 4 Carbon (Phân tích chuyên sâu)'}
+  {id:'gemini-2.5-flash',name:'Gemini 2.5 Flash (Nhanh, mặc định)'},
+  {id:'gemini-2.5-pro',name:'Gemini 2.5 Pro (Phân tích chuyên sâu)'},
+  {id:'gemini-2.0-flash',name:'Gemini 2.0 Flash (Dự phòng ổn định)'}
 ];
 const BANK_LIST=[
   {bin:'970436',code:'VCB',name:'Vietcombank'},
@@ -1483,8 +1485,7 @@ const QR_FMT_L=[0x77C4,0x72F3,0x7DAA,0x789D,0x662F,0x6318,0x6C41,0x6976];
 const QR_VER_INFO={7:0x07C94,8:0x085BC,9:0x09A99,10:0x0A4D3};
 function makeQrSvgDataUrl(text){
   if(!text)return '';
-  const bytes=[];
-  for(let i=0;i<text.length;i++)bytes.push(text.charCodeAt(i)&0xFF);
+  const bytes=[...new TextEncoder().encode(text)];
   let ver=0;
   for(let v=1;v<=10;v++){
     const t=QR_VER_L[v];
@@ -1690,8 +1691,24 @@ function qrToast(r,who){toast(r.ok?`Đã đọc mã QR ${who}: ${r.bank} · STK 
 /* ===== Ví điện tử: tách riêng khỏi ngân hàng, QR tự điền số tiền ===== */
 // Giữ nguyên mọi trường của QR gốc (mã tham chiếu MoMo/ZaloPay...), chỉ thêm số tiền + nội dung rồi tính lại CRC
 function qrWithAmount(rawText,amount,note){
+  const raw=String(rawText||'').trim();
+  if(!raw)return '';
   const amt=Math.max(0,Math.round(+amount||0));
-  let top=tlvParse(String(rawText||'').trim()).filter(x=>x[0]!=='63');
+  const cn=stripAccents(note||'').slice(0,50);
+  // Hỗ trợ thêm dạng URL/Deeplink ví điện tử (MoMo / ZaloPay / VNPay...)
+  if(/^https?:\/\//i.test(raw)||/^[a-z0-9+.-]+:\/\//i.test(raw)){
+    try{
+      const u=new URL(raw);
+      if(amt>0)u.searchParams.set('amount',String(amt));
+      if(cn){
+        if(u.searchParams.has('comment'))u.searchParams.set('comment',cn);
+        else if(u.searchParams.has('note'))u.searchParams.set('note',cn);
+        else u.searchParams.set('description',cn);
+      }
+      return u.toString();
+    }catch(_){return raw;}
+  }
+  let top=tlvParse(raw).filter(x=>x[0]!=='63');
   if(!top.length)return '';
   const idx=t=>top.findIndex(x=>x[0]===t);
   if(amt>0){
@@ -1700,7 +1717,6 @@ function qrWithAmount(rawText,amount,note){
     if(i54>=0)top[i54][1]=String(amt);
     else{const i53=idx('53'),i58=idx('58');top.splice(i53>=0?i53+1:(i58>=0?i58:top.length),0,['54',String(amt)])}
   }
-  const cn=stripAccents(note||'').slice(0,50);
   if(cn){
     const i62=idx('62');
     const sub=i62>=0?tlvParse(top[i62][1]).filter(x=>x[0]!=='08'):[];
@@ -1729,10 +1745,18 @@ async function importWalletQr(dataUrl,rKey){
   const bk=getBankForRole(rKey)||SHOP.bankOwnerRole;
   bk.walletQr=dataUrl;bk.walletRaw='';
   let txt='';try{txt=await decodeQrFromDataUrl(dataUrl)}catch(e){}
-  const p=parseBankQr(txt);
-  if(p&&!p.err&&txt.length<=900){bk.walletRaw=txt.trim();const g=guessWallet(p,txt);if(g)bk.walletName=g;saveShop();touch();return{ok:true,wallet:bk.walletName}}
+  const cleanTxt=String(txt||'').trim();
+  const p=parseBankQr(cleanTxt);
+  if(p&&!p.err&&cleanTxt.length<=900){bk.walletRaw=cleanTxt;const g=guessWallet(p,cleanTxt);if(g)bk.walletName=g;saveShop();touch();return{ok:true,wallet:bk.walletName}}
+  if(/^(https?:\/\/|momo:\/\/|zalopay:\/\/)/i.test(cleanTxt)&&cleanTxt.length<=900){
+    bk.walletRaw=cleanTxt;
+    if(/momo/i.test(cleanTxt))bk.walletName='MoMo';
+    else if(/zalopay/i.test(cleanTxt))bk.walletName='ZaloPay';
+    else if(/vnpay/i.test(cleanTxt))bk.walletName='VNPay';
+    saveShop();touch();return{ok:true,wallet:bk.walletName};
+  }
   saveShop();touch();
-  return{ok:false,msg:!txt?'Không đọc được mã QR trong ảnh ví. Hãy tải ảnh QR rõ nét (thấy đủ 4 góc).':p&&p.err==='crc'?'Mã QR ví đọc bị sai (CRC không khớp). Hãy tải lại ảnh rõ hơn.':'Đây không phải mã “QR Nhận tiền Đa năng” (chuẩn VietQR) nên không tự điền số tiền được. Hãy mở mục Nhận tiền của MoMo/ZaloPay, chọn QR Đa năng rồi tải ảnh đó lên.'};
+  return{ok:false,msg:!cleanTxt?'Không đọc được mã QR trong ảnh ví. Hãy tải ảnh QR rõ nét (thấy đủ 4 góc).':p&&p.err==='crc'?'Mã QR ví đọc bị sai (CRC không khớp). Hãy tải lại ảnh rõ hơn.':'Đây không phải mã “QR Nhận tiền Đa năng” (chuẩn VietQR) nên không tự điền số tiền được. Hãy mở mục Nhận tiền của MoMo/ZaloPay, chọn QR Đa năng rồi tải ảnh đó lên.'};
 }
 const walletToast=(r,who)=>toast(r.ok?`Đã đọc mã QR ví ${who}: ${r.wallet||'ví điện tử'} · QR sẽ tự điền số tiền khi khách quét`:r.msg);
 function bankSectionHtml(rKey){
@@ -1792,7 +1816,7 @@ try{
   const gk=localStorage.getItem('nl_gem_key')||'';if(gk)GEM_KEY=gk;
   const gm=localStorage.getItem('nl_gem_model')||'';
   if(gm&&GEM_MODELS.some(m=>m.id===gm))GEM_MODEL=gm;
-  else{GEM_MODEL='gemini-4-hydrogen';localStorage.setItem('nl_gem_model',GEM_MODEL)}
+  else{GEM_MODEL='gemini-2.5-flash';localStorage.setItem('nl_gem_model',GEM_MODEL)}
 }catch(e){}
 const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(e){}},saveShop=()=>{try{localStorage.setItem('nl_shop',JSON.stringify(SHOP))}catch(e){}};
 async function hashPw(p,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of s+':'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
@@ -1811,7 +1835,7 @@ function openSettings(){
   const adm=ROLE==='admin';
   openM(`<h3>Cài đặt quán</h3><label for="sn">Tên quán</label><input id="sn" maxlength="40" value="${esc(SHOP.name)}"><label for="stg">Khẩu hiệu (hiện dưới tên quán ở thanh trên)</label><input id="stg" maxlength="60" value="${esc(SHOP.tag)}"><div class="acts" style="margin-top:12px"><button class="btn d" id="shsave">Lưu tên quán</button></div>
   <h3 style="margin-top:24px">${adm?'Quyên góp Quản trị viên · Ngân hàng &amp; Ví điện tử (tách riêng)':'Thanh toán bán hàng · Ngân hàng &amp; Ví điện tử (tách riêng)'}</h3>
-  <p class="muted" style="margin-bottom:8px">${adm?'Mã QR, STK và ví điện tử của Quản trị viên được tách biệt hoàn toàn với tài khoản bán hàng của Chủ quán — chỉ dùng cho mục đích quyên góp, ủng hộ Quản trị viên.':'Tài khoản ngân hàng & ví điện tử chính thức dùng để nhận tiền bán hàng tại quầy (tách biệt hoàn toàn với mã QR quyên góp của Quản trị viên).'}</p>
+  <p class="muted" style="margin-bottom:8px">${adm?'Mã QR, STK và ví điện tử nhận quyên góp tùy tâm, ủng hộ Quản trị viên.':'Tài khoản ngân hàng & ví điện tử chính thức dùng để nhận tiền bán hàng tại quầy.'}</p>
   ${bankSectionHtml(adm?'admin':'owner')}${walletSectionHtml(adm?'admin':'owner')}
   <h3 style="margin-top:24px">Cấu hình Gemini AI (Thế hệ 4 mới nhất)</h3>
   <label for="gkey">Gemini API Key (Google AI Studio)</label><input id="gkey" type="password" placeholder="AIzaSy..." value="${esc(GEM_KEY)}">
@@ -1868,7 +1892,7 @@ function openMenuPricesModal(){
 function openAdminBankModal(){
   if(ROLE!=='admin')return toast('Chỉ Quản trị viên mới mở được mục này');
   openM(`<div id="adbankModalFlag" hidden></div><h3>Quyên góp Quản trị viên · Ngân hàng &amp; Ví điện tử</h3>
-  <p class="muted">Ngân hàng và ví điện tử của Quản trị viên được cấu hình <b>riêng từng phần</b>, đồng thời <b>tách biệt</b> với tài khoản bán hàng của Chủ quán.</p>
+  <p class="muted">Ngân hàng và ví điện tử của Quản trị viên được cấu hình <b>riêng từng phần</b>, ủng hộ <b>tùy tâm</b>.</p>
   ${bankSectionHtml('admin')}${walletSectionHtml('admin')}
   <div class="acts"><button class="btn d" id="mc">Đóng</button></div>`);
 }
@@ -1902,7 +1926,7 @@ function renderDonateQrBox(){
     const wq=getWalletQr(bk,DONATE_AMT,note);
     const wBox=`<div class="qr-preview" id="donateWalletPrev" style="margin:10px auto 0">${wq.src?`<img src="${wq.src}" data-zoomqr="donate-wallet" title="Bấm để phóng to mã QR ví" alt="Mã QR ví quyên góp">`:'<span>Chưa có ảnh QR ví</span>'}</div>${wq.isDynamic&&DONATE_AMT>0?`<div style="margin:8px auto 0;text-align:center;font-size:12px;font-weight:600;color:var(--gt)">✓ QR ví tự điền sẵn ${money(DONATE_AMT)}</div>`:(bk.walletQr&&!wq.isDynamic?'<div style="margin-top:6px;text-align:center;font-size:12px;color:var(--amberT)">⚠ Ảnh QR ví tĩnh: người ủng hộ tự nhập số tiền</div>':'')}${wq.src?'<button type="button" class="btn g" data-zoomqr="donate-wallet" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to QR ví</button>':''}`;
     return modeTabs+`<div class="cash-box">
-      <div style="font-size:11px;font-weight:700;color:var(--gt);letter-spacing:.3px">VÍ ĐIỆN TỬ QUYÊN GÓP QUẢN TRỊ VIÊN (TÁCH BIỆT)</div>
+      <div style="font-size:11px;font-weight:700;color:var(--gt);letter-spacing:.3px">VÍ ĐIỆN TỬ QUYÊN GÓP QUẢN TRỊ VIÊN (TÙY TÂM)</div>
       ${hasWallet?`<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:13px">
         <div><span class="muted">Ví điện tử:</span> <b>${esc(bk.walletName||'MoMo / ZaloPay')}</b></div>
         <div><span class="muted">Người nhận:</span> <b>${esc(bk.walletOwner||'Quản trị viên')}</b></div>
@@ -1919,7 +1943,7 @@ function renderDonateQrBox(){
       ${qi.src?'<button type="button" class="btn g" data-zoomqr="donate" style="width:100%;height:34px;font-size:12px;padding:0 10px;margin-top:8px">🔍 Phóng to mã QR</button>':''}
     </div>
     <div>
-      <div style="font-size:11px;font-weight:700;color:var(--gt);letter-spacing:.3px">MÃ QR QUYÊN GÓP QUẢN TRỊ VIÊN (TÁCH BIỆT)</div>
+      <div style="font-size:11px;font-weight:700;color:var(--gt);letter-spacing:.3px">MÃ QR QUYÊN GÓP QUẢN TRỊ VIÊN (TÙY TÂM)</div>
       <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:13px">
         <div><span class="muted">Ngân hàng:</span> <b>${esc(bk.bankName||'Chưa cập nhật')}</b></div>
         <div><span class="muted">Chủ tài khoản:</span> <b>${esc(bk.bankOwner||'Chưa cập nhật')}</b></div>
@@ -1933,7 +1957,6 @@ function renderDonateQrBox(){
 function openDonateModal(){
   DONATE_AMT=0;DONATE_MODE='qr';
   openM(`<h3>☕ Quyên góp ủng hộ Quản trị viên</h3>
-  <p class="muted">Mã QR &amp; Ví điện tử của Quản trị viên được <b>tách biệt hoàn toàn</b> với doanh thu và tài khoản bán hàng của quán — chỉ dành riêng cho việc quyên góp, ủng hộ đội ngũ quản trị &amp; phát triển hệ thống.</p>
   <div id="donateBody">${renderDonateQrBox()}</div>
   <div class="acts">
     ${ROLE==='admin'?'<button type="button" class="btn o" id="goSetupDonate">Chỉnh sửa Ví &amp; QR Quyên góp</button>':''}
@@ -2347,12 +2370,7 @@ drawCats();drawFavs();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');t
 /* tự đọc ảnh QR đã tải lên từ trước nhưng chưa có ngân hàng/STK */
 setTimeout(()=>{['owner','admin'].forEach(async r=>{const bk=getBankForRole(r);
   if(bk&&bk.bankQr&&!(resolveBankCode(bk)&&bk.bankAcc)){const res=await importBankQr(bk.bankQr,r);if(res.ok)toast('Đã tự đọc ảnh QR '+(r==='admin'?'Quản trị viên':'Chủ quán')+' · '+res.bank+' · STK '+res.p.acc)}})},1200);
-MB.addEventListener('input',e=>{
-  if(e.target.id==='donateAmtIn'&&DONATE_MODE==='wallet'){
-    const bk=SHOP.bankAdminRole,wq=getWalletQr(bk,DONATE_AMT,'Quyen gop ung ho Quan tri vien'),box=$('#donateWalletPrev');
-    if(box)box.innerHTML=wq.src?`<img src="${wq.src}" data-zoomqr="donate-wallet" title="Bấm để phóng to mã QR ví" alt="Mã QR ví quyên góp">`:'<span>Chưa có ảnh QR ví</span>';
-  }
-});
+
 setTimeout(()=>{['owner','admin'].forEach(async r=>{const bk=getBankForRole(r);
   if(bk&&bk.walletQr&&!bk.walletRaw){const res=await importWalletQr(bk.walletQr,r);if(res.ok)toast('Đã tự đọc ảnh QR ví '+(r==='admin'?'Quản trị viên':'Chủ quán')+' · '+(res.wallet||'ví điện tử'))}})},1800);
 </script>
