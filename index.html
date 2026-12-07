@@ -417,7 +417,7 @@ function enter(role){
   if(tabBao)tabBao.hidden=isStaff;
   if(tabAdm)tabAdm.hidden=!isAdmin;
   $('#tabs').hidden=isStaff;
-  drawGs();drawCats();drawFavs();view(isAdmin?'admin':'pos');drawOrder();drawOpts();
+  drawGs();drawCats();drawFavs();view(isAdmin?'admin':'pos');drawOrder();drawOpts();saveLocalState();
   if(!isStaff){scan('first');drawFinStats();drawRep();}
   tick();scrollTo(0,0);
 }
@@ -436,6 +436,7 @@ function view(v){
   $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='shift'?'pos':v)));
   ['pos','kho','fin','bao','shift','admin'].forEach(k=>$('#v-'+k).hidden=k!==v);
   if(v==='shift')drawShift();if(v==='fin')drawFinStats();if(v==='bao')drawRep();if(v==='admin')drawAdmin();if(v==='kho')drawKho();
+  if(CUR)saveLocalState();
 }
 $$('#tabs button').forEach(b=>b.onclick=()=>view(b.dataset.v));
 
@@ -1338,7 +1339,7 @@ $('#lock').onclick=()=>{
   editing=false;drawOpts();scan('quiet');touch('Kho');toast('Đã cập nhật số liệu kho · ghi nhận bởi Chủ quán')
 };
 $('#canc').onclick=()=>{editing=false;drawKho()};
-$('#logout').onclick=()=>{closeM();CUR=null;drawLogin();$('#app').hidden=true;$('#login').hidden=false;$('#u').value='';$('#p').value='';$('#p').type='password';$('#eye').textContent='Hiện';scrollTo(0,0);toast('Đã đăng xuất')};
+$('#logout').onclick=()=>{closeM();CUR=null;try{localStorage.removeItem(LS_SESSION)}catch(e){}drawLogin();$('#app').hidden=true;$('#login').hidden=false;$('#u').value='';$('#p').value='';$('#p').type='password';$('#eye').textContent='Hiện';scrollTo(0,0);toast('Đã đăng xuất')};
 
 /* ===== đối chiếu lịch theo thời gian thực ===== */
 let PREV={},ALOG=[],LASTD='';
@@ -1371,8 +1372,8 @@ function tick(){
 }
 setInterval(tick,1000);setInterval(()=>scan('tick'),30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();scan('tick')}});
-$('#sim').onclick=()=>{SIM++;tick();scan('tick');toast('Demo: đã tua sang ngày '+dstr())};
-$('#simr').onclick=()=>{SIM=0;tick();scan('quiet');toast('Đã quay về ngày thực '+dstr())};
+$('#sim').onclick=()=>{SIM++;tick();scan('tick');saveLocalState();toast('Demo: đã tua sang ngày '+dstr())};
+$('#simr').onclick=()=>{SIM=0;tick();scan('quiet');saveLocalState();toast('Đã quay về ngày thực '+dstr())};
 
 /* ===== trạng thái lưu trữ + tài khoản + tên quán + Gemini ===== */
 let SHEET=null,DIRTY=new Set(),FT=null,FLYING=null,MCPNS=null;
@@ -2143,7 +2144,7 @@ Yêu cầu của người dùng: ${q}`,'Bạn là trợ lý vận hành quán c�
 
 /* ===== Google Sheet của quán ===== */
 const TABS=['TaiKhoan','Kho','ThucDon','Ban','DonHang','NhapKho','BaoCao','DuLieu'];
-try{const o=JSON.parse(localStorage.getItem('nl_sheet')||'null');if(o&&(o.id||o.url))SHEET={id:o.id||'',url:o.url||'',token:o.token||'',title:o.title||'Google Sheet',ready:false}}catch(e){}
+try{const o=JSON.parse(localStorage.getItem('nl_sheet')||'null');if(o&&(o.id||o.url))SHEET={id:o.id||'',url:o.url||'',token:o.token||'',title:o.title||'Google Sheet',ready:!!o.url}}catch(e){}
 const persist=()=>{try{SHEET?localStorage.setItem('nl_sheet',JSON.stringify({id:SHEET.id,url:SHEET.url,token:SHEET.token,title:SHEET.title})):localStorage.removeItem('nl_sheet')}catch(e){}};
 const gsStatus=m=>{$('#gs').textContent=m};
 function drawGs(){$('#gsbtn').textContent=SHEET?'Google Sheet ✓':'Thêm Google Sheet';if(!SHEET)gsStatus('');else if(!SHEET.ready)gsStatus('Sheet: chưa đồng bộ');if(!$('#v-admin').hidden)drawAdmin()}
@@ -2225,7 +2226,54 @@ async function writeTab(t){
   }
   try{await gs('batch_clear_values',{spreadsheetId:SHEET.id,ranges:[t+'!A:Z']})}catch(e){await gs('update_spreadsheet',{spreadsheetId:SHEET.id,requests:[{addSheet:{properties:{title:t}}}]})}
   await gs('update_values',{spreadsheetId:SHEET.id,range:t+'!A1',values:rows})}
-function touch(...t){if(!SHEET)return;if(!SHEET.ready){gsStatus('Sheet: chưa đồng bộ');return}t.forEach(x=>DIRTY.add(x));DIRTY.add('DuLieu');clearTimeout(FT);FT=setTimeout(flush,1200);gsStatus('Sheet: chờ lưu…')}
+const LS_STATE='nl_pos_state_v1',LS_SESSION='nl_pos_session_v1';
+function saveLocalState(){
+  try{
+    const st=stateObj();
+    st.SIM=SIM;st.ALOG=ALOG;st.fk=fk;st.cat=cat;st.cfg=cfg;
+    localStorage.setItem(LS_STATE,JSON.stringify(st));
+    if(CUR&&CUR.user){
+      const curTab=($$('#tabs button.on')[0]?.dataset.v)||'pos';
+      const activeView=['pos','kho','fin','bao','shift','admin'].find(k=>!$('#v-'+k).hidden)||curTab;
+      localStorage.setItem(LS_SESSION,JSON.stringify({user:CUR.user,shift:SH,view:activeView}));
+    }else{
+      localStorage.removeItem(LS_SESSION);
+    }
+  }catch(e){}
+}
+function loadLocalState(){
+  try{
+    const raw=localStorage.getItem(LS_STATE);
+    if(raw){
+      const o=JSON.parse(raw);
+      applyState(o);
+      if(typeof o.SIM==='number')SIM=o.SIM;
+      if(Array.isArray(o.ALOG))ALOG=o.ALOG;
+      if(o.fk)fk=o.fk;
+      if(typeof o.cat==='number')cat=o.cat;
+      if(o.cfg&&typeof o.cfg==='object')cfg={...cfg,...o.cfg};
+    }
+    const sRaw=localStorage.getItem(LS_SESSION);
+    if(sRaw){
+      const sess=JSON.parse(sRaw);
+      const found=ACC.find(a=>a.user===sess.user);
+      if(found){
+        CUR=found;
+        const shSel=$('#s');
+        if(shSel&&sess.shift){
+          const opt=[...shSel.options].find(op=>op.value.startsWith(sess.shift));
+          if(opt)shSel.value=opt.value;
+        }
+        enter(found.role);
+        if(sess.view&&sess.view!=='pos'&&sess.view!=='admin')view(sess.view);
+        toast('Đã khôi phục phiên làm việc cuối cùng');
+        return true;
+      }
+    }
+  }catch(e){}
+  return false;
+}
+function touch(...t){saveLocalState();if(!SHEET)return;if(!SHEET.ready){gsStatus('Sheet: chưa đồng bộ');return}t.forEach(x=>DIRTY.add(x));DIRTY.add('DuLieu');clearTimeout(FT);FT=setTimeout(flush,1200);gsStatus('Sheet: chờ lưu…')}
 function flush(){
   if(FLYING)return FLYING;
   FLYING=(async()=>{try{while(DIRTY.size&&SHEET){const tabs=[...DIRTY];DIRTY.clear();gsStatus('Sheet: đang lưu…');
@@ -2352,21 +2400,11 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||
   else if(b.id==='gsover'){SHEET.ready=true;closeM();drawGs();await syncAllNow()}
   else if(b.id==='gsrest'){closeM();await restore()}});
 
-/* ===== Chặn phím F5 / Ctrl+R tự động reload trang & cảnh báo khi rời trang ===== */
-document.addEventListener('keydown', e => {
-  if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) {
-    e.preventDefault();
-    toast('Đã khóa phím tải lại trang (F5) để tránh mất dữ liệu phiên làm việc');
-  }
-});
-window.addEventListener('beforeunload', e => {
-  if (CUR || order.length > 0 || SHF.n > 0) {
-    e.preventDefault();
-    e.returnValue = '';
-  }
-});
+/* ===== Tự động lưu trạng thái trước khi F5 / tải lại trang (hỗ trợ cả GitHub Pages & Google Sheet) ===== */
+window.addEventListener('pagehide', saveLocalState);
+window.addEventListener('beforeunload', saveLocalState);
 
-drawCats();drawFavs();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');tick();applyShop();drawLogin();
+applyShop();drawLogin();if(!loadLocalState()){drawCats();drawFavs();drawOpts();drawOrder();drawKho();drawRep();scan('quiet');}tick();
 /* tự đọc ảnh QR đã tải lên từ trước nhưng chưa có ngân hàng/STK */
 setTimeout(()=>{['owner','admin'].forEach(async r=>{const bk=getBankForRole(r);
   if(bk&&bk.bankQr&&!(resolveBankCode(bk)&&bk.bankAcc)){const res=await importBankQr(bk.bankQr,r);if(res.ok)toast('Đã tự đọc ảnh QR '+(r==='admin'?'Quản trị viên':'Chủ quán')+' · '+res.bank+' · STK '+res.p.acc)}})},1200);
