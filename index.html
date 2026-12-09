@@ -432,7 +432,7 @@ let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearT
 const M=$('#modal'),MB=$('#mbody');
 
 /* ===== trạng thái chung ===== */
-let ROLE='staff',SH='Ca chiều',SHF={n:0,rev:0,used:{},req:[]},REPORTS=[],ORDERS=[],IMPORTS=[],NOTES={},editing=false,fk='all',tOpen=false,GN=0,LN=5,DR=[];
+let ROLE='staff',SH='Ca sáng',SHF={n:0,rev:0,used:{},req:[]},REPORTS=[],ORDERS=[],IMPORTS=[],NOTES={},editing=false,fk='all',tOpen=false,GN=0,LN=0,DR=[];
 let SIM=0;
 const nowD=()=>new Date(Date.now()+SIM*864e5);
 const todayU=()=>{const t=nowD();return Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())};
@@ -518,21 +518,9 @@ function drawHandoverReceivers(){
   if(prev&&[...toSel.options].some(o=>o.value===prev))toSel.value=prev;
 }
 
-/* ===== kho: nhóm nguyên liệu + lô (mỗi lô có HSD riêng) ===== */
-const GRP={
- cf:{n:'Hạt cà phê Robusta',c:'RV01',u:'g',eu:['kg',1000],cost:180000},
- kem:{n:'Kem béo thực vật',c:'KM03',u:'ml',eu:['hộp',1000],box:1,cost:32000},
- sua:{n:'Sữa tươi thanh trùng',c:'MS02',u:'ml',eu:['hộp',1000],box:1,cost:35000},
- ly:{n:'Ly nhựa 360 ml',c:'LY01',u:'cái',eu:['cái',1],cost:850},
- tc:{n:'Trân châu đen',c:'TC04',u:'g',eu:['kg',1000],cost:45000}
-};
-let LOTS=[
- {id:'l1',g:'cf',code:'RV01 · L251126',v:50000,max:50000,d:addDays(200),cost:180000},
- {id:'l2',g:'kem',code:'KM03 · L261121',v:8000,max:8000,d:addDays(3),cost:32000},
- {id:'l3',g:'sua',code:'MS02 · L261120',v:20000,max:20000,d:addDays(-1),cost:35000},
- {id:'l4',g:'ly',code:'LY01 · L251120',v:30,max:30,d:addDays(365),cost:850},
- {id:'l5',g:'tc',code:'TC04 · L251124',v:1500,max:1500,d:addDays(80),cost:45000}
-];
+/* ===== kho: nhóm nguyên liệu + lô (trạng thái trống hoàn toàn) ===== */
+const GRP={};
+let LOTS=[];
 function fmtQ(g,v){const G=GRP[g];if(!G)return num(v);if(G.u==='g')return v>=1000?num(v/1000)+'kg':num(v)+'g';if(G.u==='ml')return G.box?num(v/1000)+'hộp':v>=1000?num(v/1000)+'lít':num(v)+'ml';return num(v)+'cái'}
 const usable=l=>l.v>0&&dleft(l.d)>=0;
 const avail=g=>LOTS.filter(l=>l.g===g&&usable(l)).reduce((s,l)=>s+l.v,0);
@@ -546,18 +534,13 @@ const unitCost=g=>{const G=GRP[g];if(!G)return 0;const lots=LOTS.filter(l=>l.g==
 function take(g,amt){let cost=0;LOTS.filter(l=>l.g===g&&usable(l)).sort((a,b)=>a.d<b.d?-1:1).forEach(l=>{const t=Math.min(l.v,amt);l.v=Math.round((l.v-t)*100)/100;const uc=(l.cost||GRP[g].cost||0)/GRP[g].eu[1];cost+=t*uc;amt-=t});return Math.round(cost)}
 function lack(g){const a=avail(g),exp=LOTS.some(l=>l.g===g&&l.v>0&&dleft(l.d)<0);return 'Hết nguyên liệu: '+GRP[g].n+' ('+(a>0?'còn '+fmtQ(g,a):exp?'đang báo đỏ · hết hạn':'đã hết')+')'}
 
-/* ===== thực đơn ===== */
-let CATS=[['01','Cà phê'],['02','Trà sữa'],['03','Nước ép']];
+/* ===== thực đơn (trạng thái trống hoàn toàn) ===== */
+let CATS=[];
 let SZ=[['S',-5000],['M',0],['L',5000]];const SG=['0%','50%','100%'],IC=['Ít đá','Vừa đá','Nhiều đá'];
 const dishPrice=(d,z)=>{if(!d)return 0;if(Array.isArray(d.prices)&&d.prices[z]!==undefined&&d.prices[z]!==null&&d.prices[z]!=='')return +d.prices[z];return (+d.p||0)+SZ[z][1]};
-let TP=[['Không topping',0,{}],['Trân châu',5000,{tc:30}]],FZ=[.8,1,1.25];
-let FAVS=['Cà phê sữa','Bạc xỉu'];
-let MENU=[
- {n:'Cà phê sữa',c:0,p:30000,tag:'bestseller',desc:'Cà phê Robusta rang mộc đậm đà hòa quyện sữa đặc béo thơm truyền thống.',img:'',r:{cf:18,kem:30,ly:1}},
- {n:'Bạc xỉu',c:0,p:35000,tag:'combo',desc:'Nhiều sữa tươi béo mịn điểm xuyết cốt cà phê phin thơm dịu, dễ uống.',img:'',r:{cf:10,kem:60,ly:1},comboSlots:[{label:'Chọn nước kèm',items:['Cà phê sữa','Trà sữa','Nước ép cam']}]},
- {n:'Trà sữa',c:1,p:30000,tag:'bestseller',desc:'Hồng trà ủ chuẩn vị kết hợp kem béo thực vật sánh mịn, thơm ngậy.',img:'',r:{kem:50,ly:1}},
- {n:'Nước ép cam',c:2,p:30000,tag:'normal',desc:'Cam tươi vắt nguyên chất giàu vitamin C, thanh mát giải nhiệt.',img:'',r:{ly:1}}
-];
+let TP=[['Không topping',0,{}]],FZ=[.8,1,1.25];
+let FAVS=[];
+let MENU=[];
 const TAG_META={
   bestseller:{label:'Best sale',rank:0,cls:'bestseller'},
   combo:{label:'Combo',rank:1,cls:'combo'},
@@ -568,7 +551,7 @@ const sortMenuByPriority=list=>[...list].sort((a,b)=>{
   const rb=(TAG_META[b.tag||'normal']||TAG_META.normal).rank;
   return ra-rb;
 });
-let cat=-1,cfg={name:'Cà phê sữa',z:1,g:1,i:1,t:0,combo:[]},seq=12;
+let cat=-1,cfg={name:'',z:1,g:1,i:1,t:0,combo:[]},seq=1;
 const curDish=()=>{
   if(cat>=0){
     const inCat=sortMenuByPriority(MENU.filter(m=>m.c===cat));
@@ -647,12 +630,9 @@ function need(n,z,t,comboPicks){
 function usage(list){const u={};list.forEach(x=>{for(const k in x.r)u[k]=(u[k]||0)+x.r[k]*x.q});return u}
 function short(u){for(const g in u)if(u[g]>avail(g))return g;return null}
 
-/* ===== bàn + đơn hàng ===== */
-let order=[
-  {n:'Cà phê sữa',p:30000,o:'M · 50% đường · Vừa đá · Không topping',q:1,r:need('Cà phê sữa',1,0)},
-  {n:'Trà sữa',p:30000,o:'M · 100% đường · Ít đá · Không topping',q:1,r:need('Trà sữa',1,0)}
-];
-let TBL=Array.from({length:20},(_,i)=>({id:i+1,order:[]})),curT=12;TBL[11].order=order;
+/* ===== bàn + đơn hàng (trống ban đầu) ===== */
+let order=[];
+let TBL=Array.from({length:10},(_,i)=>({id:i+1,order:[]})),curT=1;
 const tb=id=>TBL.find(t=>t.id===id),ordOf=t=>t.id===curT?order:t.order;
 function goT(id){const c=tb(curT);if(c)c.order=order;curT=id;order=tb(id).order;drawOrder()}
 
@@ -1158,7 +1138,7 @@ function compressImageFile(file,maxSide=640,quality=0.82){
 }
 function drawCats(){
   syncMenuPanelVisibility();
-  $('#cats').innerHTML=CATS.map((c,k)=>{
+  $('#cats').innerHTML=!CATS.length?'<div class="muted"style="font-size:13px;padding:12px;background:var(--bg);border-radius:10px">Chưa có danh mục món nào. Chủ quán hãy vào tab <b>Quản lý thực đơn</b> để tạo danh mục và món mới.</div>':CATS.map((c,k)=>{
     const dishes=MENU.filter(m=>m.c===k);
     const cnt=dishes.length;
     let badCnt=0,warnCnt=0;
@@ -1521,7 +1501,7 @@ const pm=e.target.closest('[data-pm]');
   await (async () => {
 const b=e.target.closest('button');if(!b)return;
   if(b.dataset.rm!==undefined){DR.splice(+b.dataset.rm,1);drawRR()}
-  else if(b.id==='addr'){DR.push({g:'cf',a:10});drawRR()}
+  else if(b.id==='addr'){const fg=Object.keys(GRP)[0];DR.push(fg?{g:fg,a:10}:{g:'__new',a:1,name:'',u:'g',qty:1000,totalCost:0,d:addDays(180)});drawRR()}
   else if(b.id==='ms')saveDish();
   else if(b.id==='is')saveImport();
   else if(b.id==='mc')closeM();
@@ -2311,6 +2291,11 @@ function drawComboSlotsEditor(){
 }
 function openDishEditorModal(editIdx=-1){
   if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được thêm hoặc chỉnh sửa món');
+  if(!CATS.length){
+    toast('Chưa có danh mục món nào · Hãy tạo danh mục đầu tiên trước');
+    $('#newcat').click();
+    return;
+  }
   EDIT_DISH_IDX=editIdx;
   const isEdit=editIdx>=0&&MENU[editIdx];
   const m=isEdit?MENU[editIdx]:null;
@@ -2369,10 +2354,13 @@ function openDishEditorModal(editIdx=-1){
     <button class="btn"id="mc">Hủy</button>
     <button class="btn d"id="ms">${isEdit?'Cập nhật món':'Lưu món'}</button>
   </div>`);
+  const firstGrp=Object.keys(GRP)[0];
   if(m&&m.r&&Object.keys(m.r).length){
-    DR=Object.entries(m.r).map(([g,a])=>({g:GRP[g]?g:'ly',a:+a||1}));
+    DR=Object.entries(m.r).map(([g,a])=>({g:GRP[g]?g:(firstGrp||'__new'),a:+a||1,name:'',u:'g',qty:1000,d:addDays(180)}));
+  }else if(firstGrp){
+    DR=[{g:firstGrp,a:1}];
   }else{
-    DR=[{g:'ly',a:1}];
+    DR=[{g:'__new',a:1,name:'',u:'g',qty:1000,totalCost:0,d:addDays(180)}];
   }
   drawRR();
   drawComboSlotsEditor();
@@ -2485,7 +2473,12 @@ function openNewMatModal(preselectAfterImport=false){
 }
 
 /* nhập nguyên liệu mới vào kho (có HSD + giá nhập) */
-$('#scan').onclick=()=>{const canAdm=ROLE==='owner'||ROLE==='admin',isOwner=ROLE==='owner',keys=Object.keys(GRP),g0=GRP[keys[0]]||GRP.cf;
+$('#scan').onclick=()=>{const canAdm=ROLE==='owner'||ROLE==='admin',isOwner=ROLE==='owner',keys=Object.keys(GRP);
+  if(!keys.length){
+    if(canAdm)return openNewMatModal(true);
+    return toast('Kho chưa có danh mục nguyên liệu nào · Chủ quán cần tạo nguyên liệu mới trước');
+  }
+  const g0=GRP[keys[0]];
   openM(`<h3>Quét nhập nguyên liệu</h3>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 6px">
     <label for="ig"style="margin:0">Nguyên liệu</label>
@@ -2843,7 +2836,7 @@ function drawKho(){
   al.innerHTML=(exp.length||empt.length)?'<b>Không xuất pha chế các lô báo Đỏ</b><span>'+(exp.length?exp.map(l=>`${fmtQ(l.g,l.v)} ${GRP[l.g].n.toLowerCase()} (${l.code}) đã hết hạn và bị khóa xuất`).join('; ')+'. Chuyển sang quy trình hủy hàng hoặc nhập lô mới để xử lý đúng quy định. ':'')+(empt.length?'Đã hết: '+empt.map(g=>GRP[g].n).join(', ')+'. Các món cần nguyên liệu này tạm thời không thể bán.':'')+'</span>':'';
   const r=all.filter(x=>(fk==='all'||x.s===fk)&&(!q||(GRP[x.l.g].n+x.l.code).toLowerCase().includes(q)));
   $('#lots').textContent=`${String(r.length).padStart(2,'0')} lô · Kiểm soát xuất kho theo HSD`;
-  $('#rows').innerHTML=r.map(x=>{const l=x.l,g=GRP[l.g];return `<div class="tr td ${x.s}"><span><b>${esc(g.n)}</b><small>${esc(l.code)}</small></span><span class="q">${editing?`<input class="hv ed"type="number"min="0"step="any"data-id="${l.id}"value="${l.v/g.eu[1]}"aria-label="Tồn ${esc(g.n)}"> ${g.eu[0]}`:fmtQ(l.g,l.v)}</span><span class="dt">${editing?`<input class="hv edd"type="date"data-id="${l.id}"value="${l.d}"style="width:142px"aria-label="HSD ${esc(g.n)}">`:fmtD(l.d)}</span><span class="st">${x.lb}${editing?`<button class="x"data-rm="${l.id}">Hủy lô</button>`:''}</span></div>`}).join('')||'<div class="empty">Không có lô phù hợp</div>';
+  $('#rows').innerHTML=r.map(x=>{const l=x.l,g=GRP[l.g];return `<div class="tr td ${x.s}"><span><b>${esc(g.n)}</b><small>${esc(l.code)}</small></span><span class="q">${editing?`<input class="hv ed"type="number"min="0"step="any"data-id="${l.id}"value="${l.v/g.eu[1]}"aria-label="Tồn ${esc(g.n)}"> ${g.eu[0]}`:fmtQ(l.g,l.v)}</span><span class="dt">${editing?`<input class="hv edd"type="date"data-id="${l.id}"value="${l.d}"style="width:142px"aria-label="HSD ${esc(g.n)}">`:fmtD(l.d)}</span><span class="st">${x.lb}${editing?`<button class="x"data-rm="${l.id}">Hủy lô</button>`:''}</span></div>`}).join('')||(LOTS.length?'<div class="empty">Không có lô phù hợp</div>':'<div class="empty">Kho nguyên liệu đang trống. Bấm <b>Quét nhập nguyên liệu</b> bên dưới để thêm nguyên liệu và lô đầu tiên.</div>');
   drawCal();
 }
 $('#filters').onclick=e=>{const b=e.target.closest('.f');if(!b)return;if(editing)return toast('Hãy lưu hoặc hủy sửa trước khi lọc');fk=b.dataset.k;drawKho()};
@@ -4250,6 +4243,17 @@ MB.addEventListener('click',async e=>{
   }
 });
 
+// Tự động dọn sạch dữ liệu cũ lưu trên trình duyệt để khởi tạo trang web mới hoàn toàn
+const FRESH_RESET_KEY='nl_fresh_init_v1';
+try{
+  if(!localStorage.getItem(FRESH_RESET_KEY)){
+    ['nl_acc','nl_shop','nl_app_state_v1','nl_session_v1','nl_gs','nl_shifts_v1','nl_theme_cfg_v1','nl_hw_cfg_v1'].forEach(k=>localStorage.removeItem(k));
+    sessionStorage.removeItem('nl_srv_tok');
+    ACC=[];CUR=null;SHEET=null;
+    SHOP={name:'Nguyên Lãng',tag:'Cà phê & những ngày xanh',bankOwnerRole:emptyBank(),bankAdminRole:emptyBank(),activeBank:'owner'};
+    localStorage.setItem(FRESH_RESET_KEY,'1');
+  }
+}catch(e){}
 applyCustomTheme();
 applyShop();drawLogin();
 const hasSavedState=loadLocalState();
