@@ -144,7 +144,6 @@ main{padding:0 32px 24px}
 .soon{padding:80px 20px;text-align:center}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--g);color:#fff;padding:14px 22px;border-radius:12px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:30;max-width:90vw;text-align:center}
 .out{height:40px;padding:0 14px;border:1px solid var(--line);border-radius:12px;font-weight:600;font-size:13px;color:var(--pinkT);background:var(--card)}
-.out.gem{color:var(--gt);border-color:var(--g);background:var(--soft)}
 .out.hw-on{color:var(--limeT);border-color:var(--g);background:var(--lime)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:24px}.stat{background:var(--card);border-radius:16px;padding:18px 24px;display:flex;flex-direction:column;gap:6px}.stat span{font-size:11px;font-weight:600;color:var(--mut)}.stat b{font-size:28px;color:var(--gt)}.stat small{font-size:12px;color:var(--mut)}.stat.dk{background:#286548}.stat.dk span{color:#d6ef9e}.stat.dk b,.stat.dk small{color:#fff}.stat.am{background:var(--amber)}
 .two{display:grid;grid-template-columns:1.46fr 1fr;gap:24px}
@@ -187,7 +186,6 @@ main{padding:0 32px 24px}
 @media(max-width:760px){.mb .nw{grid-template-columns:1fr}.tg{grid-template-columns:repeat(4,1fr)}}
 .cl{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}.cl small{color:var(--mut);white-space:nowrap}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}.dot.ok{background:#5fa36f}.dot.warn{background:#e0a030}.dot.bad{background:#c45a52}
-.ai-box{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;font-size:13px;line-height:1.55;white-space:pre-wrap}
 .pm-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}
 .pm-tab{height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
 .pm-tab.on{background:var(--lime);border-color:var(--g);color:var(--limeT)}
@@ -283,7 +281,6 @@ main{padding:0 32px 24px}
     <span id="gs"class="muted"style="font-size:12px"></span>
     <button class="out"id="hwbtn"style="color:var(--gt);border-color:var(--line)">Máy in &amp; POS</button>
     <button class="out"id="donatebtn"style="color:var(--gt);border-color:var(--line)">Quyên góp QTV</button>
-    <button class="out gem"id="gembtn">Trợ lý Gemini</button>
     <button class="out"id="setbtn"hidden>Cài đặt quán</button>
     <button class="out"id="gsbtn"hidden>Thêm Google Sheet</button>
     <button class="out"id="logout">Đăng xuất</button>
@@ -374,11 +371,11 @@ main{padding:0 32px 24px}
   </div>
 
   <div id="v-admin"hidden>
-    <div class="title"><div><h1>Quản trị hệ thống</h1><p>Tài khoản · Tên quán · Thiết bị POS/Máy in · Gemini AI · Google Sheet</p></div></div>
+    <div class="title"><div><h1>Quản trị hệ thống</h1><p>Tài khoản · Tên quán · Thiết bị POS/Máy in · Google Sheet</p></div></div>
     <main>
       <div class="stats"><div class="stat dk"><span>CHỦ QUÁN</span><b id="ad1"></b><small>Tài khoản toàn quyền vận hành</small></div><div class="stat"><span>NHÂN VIÊN</span><b id="ad2"></b><small>Tài khoản quầy và kho</small></div><div class="stat am"><span>GOOGLE SHEET</span><b id="ad3"style="font-size:20px"></b><small id="ad3s"></small></div></div>
       <div class="two">
-        <div class="card"><h3 style="font-size:21px">Tài khoản, tên quán &amp; Gemini AI</h3><p class="muted"style="margin:0">Tạo lại hoặc đặt lại mật khẩu cho chủ quán, tạo tài khoản nhân viên, đổi tên quán và cấu hình Gemini API Key.</p><button class="btn d"id="adset"style="margin-top:16px">Mở cài đặt &amp; quản lý tài khoản</button></div>
+        <div class="card"><h3 style="font-size:21px">Tài khoản &amp; tên quán</h3><p class="muted"style="margin:0">Tạo lại hoặc đặt lại mật khẩu cho chủ quán, tạo tài khoản nhân viên và đổi tên quán.</p><button class="btn d"id="adset"style="margin-top:16px">Mở cài đặt &amp; quản lý tài khoản</button></div>
         <div class="card"><h3 style="font-size:21px">Google Sheet</h3><p class="muted"style="margin:0">Liên kết file Sheet của quán để lưu dữ liệu và lấy lại danh sách tài khoản chủ quán.</p><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px"><button class="btn d"id="adgs">Liên kết Google Sheet</button><button class="btn o"id="adrest">Khôi phục tài khoản từ Sheet</button></div></div>
         <div class="card"><h3 style="font-size:21px">Kết nối Máy in hóa đơn &amp; Máy POS</h3><p class="muted"style="margin:0">Thiết lập máy in nhiệt USB (Web Serial), Bluetooth, Wi-Fi/LAN (ESC/POS), két tiền mặt và đầu đọc thẻ POS.</p><button class="btn d"id="adhw"style="margin-top:16px">Cấu hình Máy in &amp; Thiết bị POS</button></div>
         <div class="card"><h3 style="font-size:21px">Ví điện tử &amp; QR Quyên Góp Quản Trị Viên</h3><p class="muted"style="margin:0">Thiết lập mã QR, STK và ví điện tử (MoMo / ZaloPay) để nhận quyên góp tùy tâm cho Quản trị viên.</p><button class="btn d"id="adbank"style="margin-top:16px">Cài đặt Ví &amp; QR Quyên góp QTV</button></div>
@@ -1003,7 +1000,6 @@ function enter(role){
   $('#newcat').hidden=!isOwner;
   $('#gsbtn').hidden=isStaff;
   $('#setbtn').hidden=isStaff;
-  $('#gembtn').hidden=isStaff;
   const tabPos=$('#tabs button[data-v="pos"]'),tabMenu=$('#tabs button[data-v="menu"]'),tabKho=$('#tabs button[data-v="kho"]'),tabFin=$('#tabs button[data-v="fin"]'),tabBao=$('#tabs button[data-v="bao"]'),tabAdm=$('#tabs button[data-v="admin"]');
   if(tabPos)tabPos.hidden=isAdmin;
   if(tabMenu)tabMenu.hidden=!isOwner;
@@ -1905,7 +1901,7 @@ function openDishEditorModal(editIdx=-1){
   const defTag=m?(m.tag||'normal'):'bestseller';
   openM(`<h3>${isEdit?'Chỉnh sửa món: '+esc(m.n):'Thêm món mới vào thực đơn'}</h3>
   <label for="dn">Tên món *</label>
-  <div style="display:flex;gap:8px"><input id="dn"placeholder="Ví dụ: Cà phê muối, Combo Sáng Tỉnh Táo…"value="${m?esc(m.n):''}"style="flex:1"><button class="btn g"id="gemrec"type="button"style="height:42px;padding:0 14px;font-size:13px;white-space:nowrap">Gemini gợi ý</button></div>
+  <input id="dn"placeholder="Ví dụ: Cà phê muối, Combo Sáng Tỉnh Táo…"value="${m?esc(m.n):''}">
 
   <div class="nw"style="margin-top:10px;padding-top:4px">
     <div>
@@ -2571,14 +2567,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();sc
 $('#sim').onclick=()=>{SIM++;tick();scan('tick');saveLocalState();toast('Demo: đã tua sang ngày '+dstr())};
 $('#simr').onclick=()=>{SIM=0;tick();scan('quiet');saveLocalState();toast('Đã quay về ngày thực '+dstr())};
 
-/* ===== trạng thái lưu trữ + tài khoản + tên quán + Gemini ===== */
+/* ===== trạng thái lưu trữ + tài khoản + tên quán ===== */
 let SHEET=null,DIRTY=new Set(),FT=null,FLYING=null,MCPNS=null;
-let GEM_KEY='',GEM_MODEL='gemini-3.8-flash';
-const GEM_MODELS=[
-  {id:'gemini-3.8-flash',name:'Gemini 3.8 Flash (Nhanh, mặc định)'},
-  {id:'gemini-3.8-pro',name:'Gemini 3.8 Pro (Phân tích chuyên sâu)'},
-  {id:'gemini-2.5-flash',name:'Gemini 2.5 Flash (Dự phòng ổn định)'}
-];
 const BANK_LIST=[
   {bin:'970436',code:'VCB',name:'Vietcombank'},
   {bin:'970422',code:'MB',name:'MB Bank'},
@@ -3008,10 +2998,6 @@ try{
   if(Array.isArray(a))ACC=a.filter(x=>x&&x.user&&x.h&&x.s&&(x.role==='owner'||x.role==='staff'||x.role==='admin'));
   const sh=JSON.parse(localStorage.getItem('nl_shop')||'null');
   if(sh&&sh.name)SHOP=normBankObj(sh);
-  const gk=localStorage.getItem('nl_gem_key')||'';if(gk)GEM_KEY=gk;
-  const gm=localStorage.getItem('nl_gem_model')||'';
-  if(gm&&GEM_MODELS.some(m=>m.id===gm))GEM_MODEL=gm;
-  else{GEM_MODEL='gemini-3.8-flash';localStorage.setItem('nl_gem_model',GEM_MODEL)}
 }catch(e){}
 const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(e){}},saveShop=()=>{try{localStorage.setItem('nl_shop',JSON.stringify(SHOP))}catch(e){}};
 async function hashPw(p,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of s+':'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
@@ -3148,10 +3134,6 @@ function openSettings(){
   <h3 style="margin-top:24px">${adm?'Quyên góp Quản trị viên · Ngân hàng &amp; Ví điện tử (tách riêng)':'Thanh toán bán hàng · Ngân hàng &amp; Ví điện tử (tách riêng)'}</h3>
   
   ${bankSectionHtml(adm?'admin':'owner')}${walletSectionHtml(adm?'admin':'owner')}
-  <h3 style="margin-top:24px">Cấu hình Gemini AI</h3>
-  <label for="gkey">Gemini API Key (Google AI Studio)</label><input id="gkey"type="password"placeholder="AIzaSy..."value="${esc(GEM_KEY)}">
-  <label for="gmod">Mô hình Gemini</label><select id="gmod">${GEM_MODELS.map(m=>`<option value="${m.id}"${GEM_MODEL===m.id?'selected':''}>${m.name}</option>`).join('')}</select>
-  <div class="acts"style="margin-top:12px"><button class="btn d"id="gemsave">Lưu cấu hình Gemini</button></div>
   <h3 style="margin-top:24px">Quản lý Ca làm việc</h3>
   <p class="muted"style="margin:0 0 10px">Tạo, chỉnh sửa hoặc xóa các ca làm việc của quán. Danh sách ca sẽ tự động đồng bộ sang màn hình đăng nhập và phiếu chốt ca.</p>
   <div id="shlist"></div>
@@ -3319,7 +3301,6 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
   else if(b.id==='wlsave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletName=($('#setWalletName')?.value||'').trim().slice(0,40)||'MoMo';bk.walletPhone=($('#setWalletPhone')?.value||'').trim().slice(0,30);bk.walletOwner=($('#setWalletOwner')?.value||'').trim().slice(0,60);saveShop();touch();toast(rKey==='admin'?'Đã lưu ví điện tử quyên góp Quản trị viên':'Đã lưu ví điện tử bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
   else if(b.id==='setQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.bankQr='';saveShop();touch();if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ngân hàng')}
   else if(b.id==='setWalletQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletQr='';bk.walletRaw='';saveShop();touch();if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ví điện tử')}
-  else if(b.id==='gemsave'&&(ROLE==='owner'||ROLE==='admin')){GEM_KEY=$('#gkey').value.trim();GEM_MODEL=$('#gmod').value;try{localStorage.setItem('nl_gem_key',GEM_KEY);localStorage.setItem('nl_gem_model',GEM_MODEL)}catch(e){}toast('Đã lưu cấu hình Gemini AI ('+GEM_MODEL+')')}
   else if(b.id==='saveMenuPrices'&&ROLE==='owner'){
     const inputs=$$('.mp-in');
     for(const inp of inputs){
@@ -3367,69 +3348,6 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
     ACC=ACC.filter(x=>x!==a);saveAcc();drawAcc();drawLogin();if(!$('#v-shift').hidden)drawShift();touch('TaiKhoan');toast('Đã xóa tài khoản '+a.user)}
   else if(b.id==='acrun'&&ROLE==='admin'){const out=[];for(const x of RC){if(ACC.some(a=>a.user===x.user))continue;const pw=tmpPw();await mkAcc(x.name,x.user,pw,x.role);out.push(`${x.name} (@${x.user} · ${ROLEN[x.role]}): ${pw}`)}
     drawAdmin();drawHandoverReceivers();touch('TaiKhoan');openM(`<h3>Đã khôi phục ${out.length} tài khoản</h3><p class="muted">Mật khẩu tạm chỉ hiện một lần này — hãy ghi lại và bàn giao cho chủ quán / nhân viên.</p><div class="okb"style="text-align:left;white-space:pre-line;word-break:break-all">${esc(out.join('\n'))}</div><div class="acts"><button class="btn d"id="mc">Đã ghi lại</button></div>`)}});
-
-/* ===== Gemini AI ===== */
-async function askGemini(prompt){
-  if(!GEM_KEY)throw new Error('Chưa nhập Gemini API Key. Vào Cài đặt quán để dán API Key từ Google AI Studio.');
-  const modelsToTry=[GEM_MODEL,...GEM_MODELS.map(m=>m.id).filter(id=>id!==GEM_MODEL)];
-  let lastErr=null;
-  for(const mid of modelsToTry){
-    try{
-      const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mid)}:generateContent?key=${encodeURIComponent(GEM_KEY)}`;
-      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
-      const data=await res.json();
-      if(!res.ok)throw new Error(data.error?.message||('Lỗi HTTP '+res.status));
-      if(mid!==GEM_MODEL){GEM_MODEL=mid;try{localStorage.setItem('nl_gem_model',mid)}catch(_){}}
-      return data.candidates?.[0]?.content?.parts?.[0]?.text||'Không có phản hồi từ Gemini.';
-    }catch(e){
-      lastErr=e;
-      if(/API key|quota|permission|billing/i.test(e.message))throw e;
-    }
-  }
-  throw lastErr||new Error('Không thể kết nối Gemini API');
-}
-$('#gembtn').onclick=()=>{
-  openM(`<h3>Trợ lý AI Gemini</h3>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-    <button class="btn g"id="ga1"style="height:40px;font-size:13px;padding:0 14px">Phân tích tồn kho &amp; Cận date</button>
-    <button class="btn g"id="ga2"style="height:40px;font-size:13px;padding:0 14px">Gợi ý combo giải phóng hàng</button>
-    <button class="btn g"id="ga3"style="height:40px;font-size:13px;padding:0 14px">Tóm tắt doanh thu ca hiện tại</button>
-  </div>
-  <label for="gprompt">Hoặc đặt câu hỏi trực tiếp cho Gemini</label>
-  <textarea id="gprompt"class="ta"placeholder="Ví dụ: Đề xuất công thức trà sữa mới dùng kem béo hiện có trong kho..."></textarea>
-  <div id="gout"class="ai-box"hidden></div>
-  <div class="acts"><button class="btn"id="mc">Đóng</button><button class="btn d"id="gask">Gửi câu hỏi</button></div>`);
-};
-MB.addEventListener('click',async e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.id==='ga1'||b.id==='ga2'||b.id==='ga3'||b.id==='gask'){
-    const out=$('#gout');out.hidden=false;out.textContent='Đang phân tích dữ liệu với Gemini...';
-    const invSummary=LOTS.map(l=>`- ${GRP[l.g]?.n} (${l.code}): còn ${fmtQ(l.g,l.v)}, HSD ${fmtD(l.d)} (${lstat(l)[1]})`).join('\n');
-    const menuSummary=MENU.map(m=>`- ${m.n} (${money(m.p)})`).join('\n');
-    let q='';
-    if(b.id==='ga1')q=`Bạn là chuyên gia quản lý vận hành quán cà phê "${SHOP.name}". Dưới đây là tình trạng kho hiện tại:\n${invSummary}\nHãy phân tích ngắn gọn, súc tích 3 việc cần ưu tiên xử lý ngay hôm nay để tránh hư hỏng và thiếu hụt nguyên liệu.`;
-    else if(b.id==='ga2')q=`Dựa vào kho nguyên liệu của quán "${SHOP.name}":\n${invSummary}\nVà thực đơn hiện tại:\n${menuSummary}\nHãy đề xuất 2 chương trình combo hoặc món đẩy bán nhanh để tiêu thụ các nguyên liệu đang cận date (báo Vàng).`;
-    else if(b.id==='ga3')q=`Tóm tắt tình hình bán hàng ca ${SH} tại quán "${SHOP.name}": Đã chốt ${SHF.n} đơn, doanh thu ${money(SHF.rev)}. Nguyên liệu đã xuất: ${JSON.stringify(SHF.used)}. Đưa ra nhận xét ngắn gọn cho chủ quán.`;
-    else{q=$('#gprompt').value.trim();if(!q){out.hidden=true;return toast('Vui lòng nhập câu hỏi')}q=`Bối cảnh quán cà phê "${SHOP.name}". Kho:\n${invSummary}\nThực đơn:\n${menuSummary}\n\nCâu hỏi của quản lý: ${q}`}
-    try{const ans=await askGemini(q);out.textContent=ans}catch(err){out.textContent='Lỗi: '+err.message}
-  }else if(b.id==='gemrec'){
-    const name=$('#dn').value.trim();if(!name)return toast('Nhập tên món trước để Gemini gợi ý');
-    toast('Gemini đang tính toán định lượng...');
-    const availG=Object.entries(GRP).map(([k,v])=>`${k}: ${v.n} (đơn vị ${v.u})`).join(', ');
-    const p=`Hãy gợi ý định lượng pha chế 1 ly size M cho món "${name}"của quán cà phê. Chỉ sử dụng các mã nguyên liệu có sẵn sau: ${availG}. Trả về DUY NHẤT một chuỗi JSON hợp lệ dạng {"price": 35000, "recipe": [{"g": "cf", "a": 20}, {"g": "ly", "a": 1}]}, không giải thích thêm.`;
-    try{
-      const raw=await askGemini(p);
-      const m=raw.match(/\{[\s\S]*\}/);if(!m)throw new Error('Định dạng không hợp lệ');
-      const obj=JSON.parse(m[0]);
-      if(obj.price)$('#dp').value=obj.price;
-      if(Array.isArray(obj.recipe)&&obj.recipe.length){
-        DR=obj.recipe.filter(x=>GRP[x.g]&&x.a>0).map(x=>({g:x.g,a:+x.a}));
-        if(!DR.length)DR=[{g:'ly',a:1}];
-        drawRR();toast('Gemini đã điền gợi ý định lượng!');
-      }
-    }catch(err){toast('Không lấy được gợi ý: '+err.message)}
-  }
-});
 
 /* ===== liên kết Google Sheet + ghi chú ===== */
 const TABS=['Kho','DonHang','NhapKho','BaoCao','BaoCaoTaiChinh','ThucDon','Ban','TaiKhoan','CaLamViec'];
