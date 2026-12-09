@@ -2332,7 +2332,7 @@ function drawFinStats(){
         const uc=unitCost(g),uCost=Math.round(uAmt*uc);
         const iCost=IMPORTS.filter(im=>im.g===g&&parseIsoFromStr(im.t,im.iso).slice(0,4)===selY&&(selM==='all'||parseIsoFromStr(im.t,im.iso).slice(5,7)===selM)).reduce((s,im)=>s+(+im.total||0),0);
         return `<div class="tr mat"style="background:var(--bg);padding:10px 16px">
-          <span><b>${esc(G.n)}</b><small>Giá nhập chuẩn: ${money(G.cost||0)} / ${G.eu[0]}</small></span>
+          <span style="display:flex;flex-direction:column;gap:3px"><b>${esc(G.n)}</b><small style="color:var(--mut);font-size:12px">Giá nhập chuẩn: ${money(G.cost||0)} / ${G.eu[0]}</small></span>
           <span><b>${uAmt?fmtQ(g,uAmt):'0 '+G.u}</b></span>
           <span style="color:var(--pinkT);font-weight:600">${money(uCost)}</span>
           <span>${iAmt?fmtQ(g,iAmt):'0 '+G.eu[0]} · <b>${money(iCost)}</b></span>
@@ -2347,7 +2347,7 @@ function drawFinStats(){
         const net=m.rev-m.cogs;
         const active=selM===m.m;
         return `<div class="tr fin"style="background:${active?'var(--soft)':'var(--bg)'};border:${active?'1px solid var(--g)':'none'};padding:10px 16px">
-          <span><b>Tháng ${m.m}/${selY}</b><small>${m.orders} đơn</small></span>
+          <span style="display:flex;flex-direction:column;gap:3px"><b>Tháng ${m.m}/${selY}</b><small style="color:var(--mut);font-size:12px">${m.orders} đơn</small></span>
           <span style="font-weight:600">${money(m.rev)}</span>
           <span style="color:var(--pinkT)">${money(m.cogs)}</span>
           <span style="color:var(--amberT)">${money(m.impCost)}</span>
@@ -2573,11 +2573,11 @@ $('#simr').onclick=()=>{SIM=0;tick();scan('quiet');saveLocalState();toast('Đã 
 
 /* ===== trạng thái lưu trữ + tài khoản + tên quán + Gemini ===== */
 let SHEET=null,DIRTY=new Set(),FT=null,FLYING=null,MCPNS=null;
-let GEM_KEY='',GEM_MODEL='gemini-2.5-flash';
+let GEM_KEY='',GEM_MODEL='gemini-3.8-flash';
 const GEM_MODELS=[
-  {id:'gemini-2.5-flash',name:'Gemini 2.5 Flash (Nhanh, mặc định)'},
-  {id:'gemini-2.5-pro',name:'Gemini 2.5 Pro (Phân tích chuyên sâu)'},
-  {id:'gemini-2.0-flash',name:'Gemini 2.0 Flash (Dự phòng ổn định)'}
+  {id:'gemini-3.8-flash',name:'Gemini 3.8 Flash (Nhanh, mặc định)'},
+  {id:'gemini-3.8-pro',name:'Gemini 3.8 Pro (Phân tích chuyên sâu)'},
+  {id:'gemini-2.5-flash',name:'Gemini 2.5 Flash (Dự phòng ổn định)'}
 ];
 const BANK_LIST=[
   {bin:'970436',code:'VCB',name:'Vietcombank'},
@@ -3011,7 +3011,7 @@ try{
   const gk=localStorage.getItem('nl_gem_key')||'';if(gk)GEM_KEY=gk;
   const gm=localStorage.getItem('nl_gem_model')||'';
   if(gm&&GEM_MODELS.some(m=>m.id===gm))GEM_MODEL=gm;
-  else{GEM_MODEL='gemini-2.5-flash';localStorage.setItem('nl_gem_model',GEM_MODEL)}
+  else{GEM_MODEL='gemini-3.8-flash';localStorage.setItem('nl_gem_model',GEM_MODEL)}
 }catch(e){}
 const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(e){}},saveShop=()=>{try{localStorage.setItem('nl_shop',JSON.stringify(SHOP))}catch(e){}};
 async function hashPw(p,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of s+':'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
@@ -3368,7 +3368,7 @@ MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)r
   else if(b.id==='acrun'&&ROLE==='admin'){const out=[];for(const x of RC){if(ACC.some(a=>a.user===x.user))continue;const pw=tmpPw();await mkAcc(x.name,x.user,pw,x.role);out.push(`${x.name} (@${x.user} · ${ROLEN[x.role]}): ${pw}`)}
     drawAdmin();drawHandoverReceivers();touch('TaiKhoan');openM(`<h3>Đã khôi phục ${out.length} tài khoản</h3><p class="muted">Mật khẩu tạm chỉ hiện một lần này — hãy ghi lại và bàn giao cho chủ quán / nhân viên.</p><div class="okb"style="text-align:left;white-space:pre-line;word-break:break-all">${esc(out.join('\n'))}</div><div class="acts"><button class="btn d"id="mc">Đã ghi lại</button></div>`)}});
 
-/* ===== Gemini AI (4 Hydrogen / 4 Hydrogen Thinking / 4 Carbon) ===== */
+/* ===== Gemini AI ===== */
 async function askGemini(prompt){
   if(!GEM_KEY)throw new Error('Chưa nhập Gemini API Key. Vào Cài đặt quán để dán API Key từ Google AI Studio.');
   const modelsToTry=[GEM_MODEL,...GEM_MODELS.map(m=>m.id).filter(id=>id!==GEM_MODEL)];
@@ -3389,8 +3389,7 @@ async function askGemini(prompt){
   throw lastErr||new Error('Không thể kết nối Gemini API');
 }
 $('#gembtn').onclick=()=>{
-  openM(`<h3>Trợ lý AI Gemini (${esc(SHOP.name)})</h3>
-  <p class="muted">Mô hình hiện tại: <b>${esc(GEM_MODEL)}</b> · Phân tích kho, gợi ý thực đơn và giải trình chốt ca thông minh.</p>
+  openM(`<h3>Trợ lý AI Gemini</h3>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
     <button class="btn g"id="ga1"style="height:40px;font-size:13px;padding:0 14px">Phân tích tồn kho &amp; Cận date</button>
     <button class="btn g"id="ga2"style="height:40px;font-size:13px;padding:0 14px">Gợi ý combo giải phóng hàng</button>
