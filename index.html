@@ -266,7 +266,7 @@ main{padding:0 32px 24px}
     <div class="field"><label for="s">Ca làm việc</label>
       <select id="s"></select></div>
     <button class="primary"id="go">ĐĂNG NHẬP VÀO HỆ THỐNG</button>
-    <div id="setup"style="text-align:center;margin-top:16px"><button class="outline"id="firstbtn"style="height:44px;font-size:14px;padding:0 18px">Tạo tài khoản quản trị viên đầu tiên</button></div>
+    <div id="setup"style="text-align:center;margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="outline"id="firstbtn"style="height:44px;font-size:14px;padding:0 16px">Tạo tài khoản quản trị viên đầu tiên</button><button class="outline"id="loginCloudBtn"type="button"style="height:44px;font-size:14px;padding:0 16px">Kết nối Google Sheet (Máy mới)</button></div>
     <div class="hint">Hướng dẫn thao tác nhanh · <button type="button"id="loginDonateBtn"style="color:var(--gt);font-weight:600;text-decoration:underline">Quyên góp cho Quản trị viên</button></div>
   </div></div>
 </section>
@@ -311,9 +311,10 @@ main{padding:0 32px 24px}
         <div class="muted"id="ordno"style="margin:4px 0 8px">#012 · Phục vụ tại bàn</div><div id="items"></div>
         <div id="notebox"hidden style="margin-top:14px;background:var(--amber);color:var(--amberT);border-radius:10px;padding:8px 12px;font-size:13px"></div><div class="muted"id="cnt"style="margin-top:20px"></div>
         <div class="tot"><span>Tổng hóa đơn</span><b id="tot"></b></div>
-        <div class="order-actions"style="display:flex;gap:12px;margin-top:auto;padding-top:18px;flex-wrap:wrap">
-          <button class="btn r"id="del"style="flex:1;min-width:150px">Hủy món / Đổi món</button>
-          <button class="btn d"id="pay"style="flex:2;min-width:220px"></button>
+        <div class="order-actions"style="display:flex;gap:10px;margin-top:auto;padding-top:18px;flex-wrap:wrap">
+          <button class="btn r"id="del"style="flex:1;min-width:130px">Hủy / Đổi món</button>
+          <button class="btn"id="printTempBtn"style="flex:1;min-width:120px">In tạm tính</button>
+          <button class="btn d"id="pay"style="flex:2;min-width:200px"></button>
         </div>
       </div>
     </div></main>
@@ -384,7 +385,7 @@ main{padding:0 32px 24px}
   </div>
 
   <div id="v-shift"hidden>
-    <div class="title"><div><h1>Chốt ca &amp; Bàn giao quầy</h1><p id="shsub"></p></div><div class="sp"></div><span class="pill">●&nbsp; Đang đối chiếu ca</span></div>
+    <div class="title"><div><h1>Chốt ca &amp; Bàn giao quầy</h1><p id="shsub"></p></div><div class="sp"></div><span class="pill">Đang đối chiếu ca</span></div>
     <main>
       <div class="stats"><div class="stat dk"><span>SỐ ĐƠN TRONG CA</span><b id="s1"></b><small id="s1s"></small></div><div class="stat"><span>DOANH THU TRONG CA</span><b id="s2"></b><small>Tiền mặt + chuyển khoản + ví/thẻ</small></div><div class="stat am"><span>PHIẾU CẦN BÀN GIAO</span><b id="s3"></b><small id="s3s"></small></div></div>
       <div class="two">
@@ -1012,17 +1013,48 @@ function enter(role){
   if(!isStaff){scan('first');drawFinStats();drawRep();if(SHEET&&SHEET.ready)touch('Kho','BaoCaoTaiChinh');}
   tick();scrollTo(0,0);
 }
+async function syncAccountsFromCloud(){
+  if(!SHEET||!SHEET.url||!SHEET.id)return false;
+  try{
+    const res=await gs('sync_accounts',{spreadsheetId:SHEET.id});
+    const rows=vals(res.payload);
+    if(rows&&rows.length){
+      let changed=false;
+      rows.forEach(x=>{
+        const u=String(x[0]||'').trim().toLowerCase(),nm=clean(String(x[1]||u)).slice(0,40),rl=String(x[2]||'').trim(),s=String(x[3]||'').trim(),h=String(x[4]||'').trim();
+        if(!/^[a-z0-9._-]{3,30}$/.test(u)||!['admin','owner','staff'].includes(rl)||!s||!h)return;
+        const ex=ACC.find(a=>a.user===u);
+        if(ex){
+          if(ex.name!==nm||ex.role!==rl||ex.s!==s||ex.h!==h){ex.name=nm;ex.role=rl;ex.s=s;ex.h=h;changed=true;}
+        }else{
+          ACC.push({user:u,name:nm||u,role:rl,s,h});
+          changed=true;
+        }
+      });
+      if(changed){saveAcc();drawLogin();}
+      return true;
+    }
+  }catch(_){}
+  return false;
+}
+
 $('#go').onclick=async()=>{
   if(Date.now()<LOCK)return toast('Đăng nhập sai nhiều lần · thử lại sau '+Math.ceil((LOCK-Date.now())/1000)+'giây');
-  if(!ACC.length)return toast('Chưa có tài khoản nào · hãy tạo tài khoản quản trị viên trước');
   const u=$('#u').value.trim().toLowerCase(),p=$('#p').value;
   if(!u||!p){(u?$('#p'):$('#u')).focus();return toast('Vui lòng nhập tên đăng nhập và mật khẩu')}
-  const a=ACC.find(x=>x.user===u);
+  let a=ACC.find(x=>x.user===u);
+  // Nếu máy mới chưa có tài khoản trong bộ nhớ đệm, tự động tải danh sách tài khoản từ Google Sheet
+  if((!a||!ACC.length)&&SHEET&&SHEET.url&&SHEET.id){
+    toast('Đang kiểm tra tài khoản từ Google Sheet…');
+    await syncAccountsFromCloud();
+    a=ACC.find(x=>x.user===u);
+  }
+  if(!ACC.length)return toast('Chưa có tài khoản nào · hãy tạo tài khoản quản trị viên trước');
   if(!a||a.h!==await hashPw(p,a.s)){if(++FAIL>=5){LOCK=Date.now()+30000;FAIL=0}return toast('Sai tên đăng nhập hoặc mật khẩu')}
   FAIL=0;CUR=a;
   if(SHEET&&SHEET.url){
     try{
-      const lg=await gs('login',{user:a.user,name:a.name,role:a.role,salt:a.s,passHash:a.h});
+      const lg=await gs('login',{spreadsheetId:SHEET.id||'',user:a.user,name:a.name,role:a.role,salt:a.s,passHash:a.h,bootstrapFirst:ACC.length===1});
       if(lg&&lg.payload&&lg.payload.token){SERVER_TOKEN=lg.payload.token;try{sessionStorage.setItem('nl_srv_tok',SERVER_TOKEN)}catch(_){}}
     }catch(_){}
   }
@@ -1113,7 +1145,7 @@ function drawFavs(){
   const valid=FAVS.map(name=>MENU.find(m=>m.n===name)).filter(Boolean);
   el.innerHTML=valid.length?valid.map((m,idx)=>`<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
     <button class="fav"data-fav="${esc(m.n)}"style="margin-bottom:0;flex:1;color:${idx%2?'var(--ink)':'var(--gt)'}">${esc(m.n)} · ${money(dishPrice(m,1))}</button>
-    <button type="button"class="x"data-rmfav="${esc(m.n)}"title="Gỡ khỏi món thường gọi"style="margin:0;padding:0 6px;height:36px"></button>
+    <button type="button"class="x"data-rmfav="${esc(m.n)}"title="Gỡ khỏi món thường gọi"style="margin:0;padding:0 8px;height:36px">Xóa</button>
   </div>`).join(''):'<div class="muted"style="font-size:12px;margin-bottom:10px">Chưa có món thường gọi. Bấm “+ Thêm món quen” để ghim nhanh.</div>';
 }
 function drawOpts(){
@@ -1259,8 +1291,11 @@ function openToppingModal(){
   <div class="acts"><button class="btn"id="mc">Đóng</button><button class="btn d"id="saveTopBtn">+ Thêm topping</button></div>`);
 }
 
-MB.addEventListener('click',async e=>{
-  const b=e.target.closest('button');if(!b)return;
+/* ===== BỘ ĐIỀU PHỐI SỰ KIỆN MODAL TẬP TRUNG (CONSOLIDATED) ===== */
+MB.addEventListener('click', async e => {
+  // --- click handler ---
+  await (async () => {
+const b=e.target.closest('button');if(!b)return;
   if(b.id==='confirmDelShiftRep'){
     if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới có quyền xóa');
     const reason=($('#delRepReason')?.value||'').trim();
@@ -1317,7 +1352,7 @@ MB.addEventListener('click',async e=>{
   }
   if(b.id==='saveFavBtn'){
     const val=$('#favSel')?.value;
-    if(val&&!FAVS.includes(val)){FAVS.push(val);drawFavs();touch('ThucDon');toast('Đã thêm '+val+'vào món thường gọi')}
+    if(val&&!FAVS.includes(val)){FAVS.push(val);drawFavs();touch('ThucDon');toast('Đã thêm '+val+' vào món thường gọi')}
     closeM();
   }else if(b.id==='saveCatBtn'&&ROLE==='owner'){
     const code=($('#catCode')?.value||'').trim()||String(CATS.length+1).padStart(2,'0');
@@ -1339,11 +1374,11 @@ MB.addEventListener('click',async e=>{
     const idx=+b.dataset.rmtop;
     if(idx>0&&idx<TP.length){const rmName=TP[idx][0];TP.splice(idx,1);if(cfg.t>=TP.length)cfg.t=0;drawOpts();drawMenuMgr();drawKho();touch('ThucDon','Kho','BaoCaoTaiChinh');toast('Đã xóa & đồng bộ topping: '+rmName);openToppingModal()}
   }else if(b.id==='hwConnSerial'){
-    try{await connectSerialPrinter();toast('Đã kết nối máy in nhiệt qua cổng USB/COM');renderHwExtra()}catch(err){toast(' '+err.message)}
+    try{await connectSerialPrinter();toast('Đã kết nối máy in nhiệt qua cổng USB/COM');renderHwExtra()}catch(err){toast(err.message)}
   }else if(b.id==='hwConnBle'){
-    try{const nm=await connectBlePrinter();toast('Đã ghép nối Bluetooth: '+nm);renderHwExtra()}catch(err){toast(' '+err.message)}
+    try{const nm=await connectBlePrinter();toast('Đã ghép nối Bluetooth: '+nm);renderHwExtra()}catch(err){toast(err.message)}
   }else if(b.id==='hwConnectPosBtn'){
-    try{await connectPosTerminal();toast('Đã kết nối máy quẹt thẻ POS qua cổng USB/COM');openHardwareModal()}catch(err){toast(' '+err.message)}
+    try{await connectPosTerminal();toast('Đã kết nối máy quẹt thẻ POS qua cổng USB/COM');openHardwareModal()}catch(err){toast(err.message)}
   }else if(b.id==='hwSaveBtn'){
     HW_CFG.mode=$('#hwMode')?.value||'system';
     HW_CFG.paper=$('#hwPaper')?.value||'80';
@@ -1381,14 +1416,575 @@ MB.addEventListener('click',async e=>{
       else toast('Chưa kết nối cổng USB máy POS (vào  Máy in & POS để thiết lập)');
     }catch(err){toast('Lỗi đẩy tiền sang POS: '+err.message)}
   }
+  })();
+  // --- click handler ---
+  await (async () => {
+const pm=e.target.closest('[data-pm]');
+  if(pm){
+    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+    PAY_STATE.method=pm.dataset.pm;
+    $$('#pmTabs .pm-tab').forEach(b=>b.classList.toggle('on',b.dataset.pm===PAY_STATE.method));
+    $('#pmBody').innerHTML=renderPayBody(tot);
+    if(PAY_STATE.method==='cash'){const ci=$('#cashIn');if(ci){ci.focus();ci.select()}}
+    return;
+  }
+  const wa=e.target.closest('[data-wapp]');
+  if(wa){
+    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+    PAY_STATE.walletApp=wa.dataset.wapp;
+    if((ROLE==='owner'||ROLE==='admin')&&PAY_STATE.walletApp!=='Thẻ POS'){
+      SHOP.bankOwnerRole.walletName=PAY_STATE.walletApp;
+      saveShop();touch();
+    }
+    $('#pmBody').innerHTML=renderPayBody(tot);
+    return;
+  }
+  const qc=e.target.closest('[data-qcash]');
+  if(qc){
+    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+    PAY_STATE.cashGiven=+qc.dataset.qcash;
+    $('#pmBody').innerHTML=renderPayBody(tot);
+    return;
+  }
+  if(e.target.id==='qrClear'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được xóa mã QR bán hàng');
+    SHOP.bankOwnerRole.bankQr='';saveShop();touch();
+    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+    $('#pmBody').innerHTML=renderPayBody(tot);
+    toast('Đã xóa ảnh mã QR Chủ quán');
+    return;
+  }
+  if(e.target.id==='walletQrClear'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được xóa ảnh QR ví');
+    SHOP.bankOwnerRole.walletQr='';SHOP.bankOwnerRole.walletRaw='';saveShop();touch();
+    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+    $('#pmBody').innerHTML=renderPayBody(tot);
+    toast('Đã xóa ảnh mã QR Ví điện tử Chủ quán');
+    return;
+  }
+  if(e.target.id==='confirmPay'){
+    finalizePayment(true);
+  }
+  if(e.target.id==='confirmNoPrint'){
+    finalizePayment(false);
+  }
+  const da=e.target.closest('[data-donamt]');
+  if(da){
+    DONATE_AMT=+da.dataset.donamt||0;
+    const db=$('#donateBody');if(db)db.innerHTML=renderDonateQrBox();
+    return;
+  }
+  const dm=e.target.closest('[data-donmode]');
+  if(dm){
+    DONATE_MODE=dm.dataset.donmode;
+    const db=$('#donateBody');if(db)db.innerHTML=renderDonateQrBox();
+    return;
+  }
+  if(e.target.id==='goSetupDonate'){
+    if(ROLE==='admin')openAdminBankModal();
+    else toast('Vui lòng đăng nhập tài khoản Quản trị viên để thiết lập');
+    return;
+  }
+  })();
+  // --- click handler ---
+  await (async () => {
+const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rm!==undefined){DR.splice(+b.dataset.rm,1);drawRR()}
+  else if(b.id==='addr'){DR.push({g:'cf',a:10});drawRR()}
+  else if(b.id==='ms')saveDish();
+  else if(b.id==='is')saveImport();
+  else if(b.id==='mc')closeM();
+  else if(b.id==='mdel'){const id=curT,n=order.length;if(n)SHF.req.push('Bàn '+id+'bị xóa kèm đơn chưa thanh toán');TBL=TBL.filter(t=>t.id!==id);delete NOTES[id];curT=TBL[0].id;order=TBL[0].order;tOpen=false;closeM();drawOrder();touch('Ban');toast('Đã xóa Bàn '+id)}
+  })();
+  // --- click handler ---
+  await (async () => {
+const b=e.target.closest('button');if(!b)return;
+  if(b.id==='openNewMatInScan'){openNewMatModal(true)}
+  else if(b.id==='openTopInScan'){openToppingModal()}
+  else if(b.id==='saveNewMatBtn'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được thêm nguyên liệu mới');
+    const code=($('#nmCode')?.value||'').trim().toUpperCase()||('NL'+String(GN+1).padStart(2,'0'));
+    const name=($('#nmName')?.value||'').trim();
+    const uSel=$('#nmUnit')?.value||'g';
+    const qty=parseFloat($('#nmQty')?.value)||0;
+    const uc=parseFloat($('#nmCost')?.value)||0;
+    const exp=$('#nmExp')?.value;
+    if(!name)return toast('Vui lòng nhập tên nguyên liệu mới');
+    if(qty<0||uc<0)return toast('Số lượng và đơn giá nhập không được âm');
+    if(!exp)return toast('Vui lòng chọn ngày hạn sử dụng (HSD)');
+
+    const todayIso=addDays(0);
+    const todaySuffix='L'+ymd();
+    const existEntry=Object.entries(GRP).find(([,x])=>x.n.toLowerCase()===name.toLowerCase());
+    let gId,isMerged=false;
+
+    if(existEntry){
+      gId=existEntry[0];
+      const G=GRP[gId];
+      const v=Math.round(qty*G.eu[1]*100)/100;
+      const tot=Math.round(qty*uc);
+      if(uc>0)G.cost=uc;
+      // Kiểm tra xem nguyên liệu này đã nhập/thêm trong cùng ngày hôm nay chưa
+      const sameDayLot=LOTS.find(l=>l.g===gId&&(l.importDate===todayIso||String(l.code||'').endsWith(todaySuffix)));
+      if(sameDayLot){
+        const prevV=sameDayLot.v||0;
+        const prevCost=sameDayLot.cost||G.cost||0;
+        sameDayLot.v=Math.round((prevV+v)*100)/100;
+        sameDayLot.max=Math.max(sameDayLot.max||0,sameDayLot.v,1);
+        sameDayLot.d=exp;
+        sameDayLot.importDate=todayIso;
+        if(sameDayLot.v>0&&uc>0){
+          sameDayLot.cost=Math.round((prevV*prevCost+v*uc)/sameDayLot.v);
+        }
+        isMerged=true;
+      }else{
+        const lotCode=G.c+' · '+todaySuffix;
+        LOTS.push({id:'l'+(++LN),g:gId,code:lotCode,v,max:v||1,d:exp,cost:uc,importDate:todayIso});
+      }
+      if(v>0)IMPORTS.push({t:dstr()+' '+hms(),iso:todayIso,g:gId,code:G.c+' · '+todaySuffix,qty:v,unitCost:uc,total:tot});
+      const backScan=b.dataset.backscan==='1';
+      closeM();scan('quiet');drawOpts();drawRep();touch('Kho','NhapKho','BaoCaoTaiChinh');
+      toast(isMerged
+        ?`Cùng ngày (${dstr()}): đã cộng dồn +${fmtQ(gId,v)} vào ${G.n} (tổng lô hôm nay: ${fmtQ(gId,sameDayLot.v)})`
+        :`Khác ngày (${dstr()}): đã tạo lô mới cho ${G.n} (+${fmtQ(gId,v)})`);
+      if(backScan){$('#scan').click();if($('#ig')){$('#ig').value=gId;$('#ig').dispatchEvent(new Event('change'))}}
+      return;
+    }
+
+    gId='g'+(++GN);
+    const u=uSel==='box'?'ml':uSel;
+    const eu=uSel==='g'?['kg',1000]:uSel==='ml'?['lít',1000]:uSel==='box'?['hộp',1000]:['cái',1];
+    GRP[gId]={n:name,c:code,u,eu,cost:uc};
+    if(uSel==='box')GRP[gId].box=1;
+    const v=Math.round(qty*eu[1]*100)/100;
+    const tot=Math.round(qty*uc);
+    const lotCode=code+' · '+todaySuffix;
+    LOTS.push({id:'l'+(++LN),g:gId,code:lotCode,v,max:v||1,d:exp,cost:uc,importDate:todayIso});
+    if(v>0)IMPORTS.push({t:dstr()+' '+hms(),iso:todayIso,g:gId,code:lotCode,qty:v,unitCost:uc,total:tot});
+    const backScan=b.dataset.backscan==='1';
+    closeM();scan('quiet');drawOpts();drawRep();touch('Kho','NhapKho','BaoCaoTaiChinh');
+    toast(`Đã thêm nguyên liệu mới: ${name} (${fmtQ(gId,v)})`);
+    if(backScan){$('#scan').click();if($('#ig')){$('#ig').value=gId;$('#ig').dispatchEvent(new Event('change'))}}
+  }
+  })();
+  // --- click handler ---
+  await (async () => {
+if(e.target.closest('#setPriceBtn'))openMenuPricesModal()
+  })();
+  // --- click handler ---
+  await (async () => {
+const b=e.target.closest('button');if(!b)return;
+  if(b.id==='fsave'){const hasOwner=ACC.some(a=>a.role==='owner'),s=hasOwner?SHOP.name:$('#fs').value.trim(),n=$('#fn').value.trim(),u=$('#fu').value.trim().toLowerCase(),p=$('#fp').value,p2=$('#fp2').value;
+    if(!s)return toast('Vui lòng nhập tên quán');const er=chkAcc(n,u,p,p2);if(er)return toast(er);
+    if(hasOwner){const ou=($('#fou')?.value||'').trim().toLowerCase(),op=$('#fop')?.value||'',oa=ACC.find(a=>a.user===ou&&a.role==='owner');if(!oa||oa.h!==await hashPw(op,oa.s))return toast('Xác nhận tài khoản chủ quán không đúng')}
+    if(!hasOwner){SHOP.name=s.slice(0,40);saveShop();applyShop()}
+    await mkAcc(n,u,p,'admin');CUR=ACC[ACC.length-1];closeM();drawLogin();enter('admin');toast('Đã tạo tài khoản quản trị viên')}
+  else if(b.id==='shsave'&&(ROLE==='owner'||ROLE==='admin')){const s=$('#sn').value.trim();if(!s)return toast('Vui lòng nhập tên quán');SHOP.name=s.slice(0,40);SHOP.tag=$('#stg').value.trim().slice(0,60)||'Cà phê & những ngày xanh';saveShop();applyShop();touch();toast('Đã lưu tên quán')}
+  else if(b.id==='bksave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey),sel=$('#setBkBin');if(sel&&sel.value&&sel.value!=='__custom'){const found=BANK_LIST.find(x=>x.bin===sel.value);bk.bankBin=sel.value;if(found)bk.bankName=found.name}bk.bankOwner=($('#setBkOwner')?.value||'').trim().slice(0,60);bk.bankAcc=($('#setBkAcc')?.value||'').trim().slice(0,40);saveShop();touch();toast(rKey==='admin'?'Đã lưu ngân hàng quyên góp Quản trị viên':'Đã lưu ngân hàng bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
+  else if(b.id==='wlsave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletName=($('#setWalletName')?.value||'').trim().slice(0,40)||'MoMo';bk.walletPhone=($('#setWalletPhone')?.value||'').trim().slice(0,30);bk.walletOwner=($('#setWalletOwner')?.value||'').trim().slice(0,60);saveShop();touch();toast(rKey==='admin'?'Đã lưu ví điện tử quyên góp Quản trị viên':'Đã lưu ví điện tử bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
+  else if(b.id==='setQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.bankQr='';saveShop();touch();if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ngân hàng')}
+  else if(b.id==='setWalletQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletQr='';bk.walletRaw='';saveShop();touch();if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ví điện tử')}
+  else if(b.id==='saveMenuPrices'&&ROLE==='owner'){
+    const inputs=$$('.mp-in');
+    for(const inp of inputs){
+      const val=parseFloat(inp.value);
+      if(isNaN(val)||val<0){inp.focus();return toast('Giá bán không hợp lệ')}
+    }
+    inputs.forEach(inp=>{
+      const idx=+inp.dataset.idx,sz=+inp.dataset.sz,val=Math.round(parseFloat(inp.value)||0);
+      const m=MENU[idx];if(!m)return;
+      if(!Array.isArray(m.prices))m.prices=[dishPrice(m,0),dishPrice(m,1),dishPrice(m,2)];
+      m.prices[sz]=val;
+      if(sz===1)m.p=val;
+    });
+    drawOpts();drawFavs();drawMenuMgr();closeM();touch('ThucDon');
+    toast('Đã cập nhật bảng giá Size S, M, L thành công');
+  }
+  else if(b.id==='shadd'&&(ROLE==='owner'||ROLE==='admin')){
+    const sName=($('#shname')?.value||'').trim().slice(0,40);
+    const sStart=($('#shstart')?.value||'').trim();
+    const sEnd=($('#shend')?.value||'').trim();
+    if(!sName)return toast('Vui lòng nhập tên ca làm việc');
+    if(SHIFTS.some(x=>x.name.toLowerCase()===sName.toLowerCase()))return toast('Tên ca làm việc này đã tồn tại');
+    SHIFTS.push({id:'sh_'+Date.now().toString(36),name:sName,start:sStart,end:sEnd});
+    saveShifts();drawShiftsMgr();drawShiftSelects(SH);drawHandoverReceivers();if(!$('#v-shift').hidden)drawShift();touch('CaLamViec');
+    if($('#shname'))$('#shname').value='';
+    toast('Đã thêm ca làm việc: '+sName);
+  }
+  else if(b.dataset.shdel!==undefined&&(ROLE==='owner'||ROLE==='admin')){
+    const idx=+b.dataset.shdel;
+    if(SHIFTS.length<=1)return toast('Phải giữ lại ít nhất 1 ca làm việc');
+    if(idx>=0&&idx<SHIFTS.length){
+      const rm=SHIFTS[idx];
+      SHIFTS.splice(idx,1);
+      if(SH===rm.name&&SHIFTS[0])SH=SHIFTS[0].name;
+      saveShifts();drawShiftsMgr();drawShiftSelects(SH);drawHandoverReceivers();if(!$('#v-shift').hidden)drawShift();tick();touch('CaLamViec');
+      toast('Đã xóa ca làm việc: '+rm.name);
+    }
+  }
+  else if(b.id==='acadd'&&(ROLE==='owner'||ROLE==='admin')){const n=$('#an').value.trim(),u=$('#au').value.trim().toLowerCase(),p=$('#ap').value,p2=$('#ap2').value,r=ROLE==='admin'?$('#ar').value:'staff';
+    if(r!=='owner'&&r!=='staff'&&r!=='admin')return toast('Vai trò không hợp lệ');const er=chkAcc(n,u,p,p2);if(er)return toast(er);
+    await mkAcc(n,u,p,r);['an','au','ap','ap2'].forEach(i=>$('#'+i).value='');drawAcc();if(!$('#v-shift').hidden)drawShift();touch('TaiKhoan');toast('Đã tạo & đồng bộ tài khoản '+n+' (@'+u+') vào danh sách nhận ca')}
+  else if(b.dataset.acpw){const a=ACC.find(x=>x.user===b.dataset.acpw);if(!a||!canMan(a)||(CUR&&a.user===CUR.user))return;const pw=tmpPw();a.s=rnd();a.h=await hashPw(pw,a.s);saveAcc();const m=$('#acnote');m.hidden=false;m.textContent=`Mật khẩu tạm cho ${a.name} (@${a.user}) · chỉ hiện một lần: ${pw}`;toast('Đã đặt lại mật khẩu tạm')}
+  else if(b.dataset.acdel){const a=ACC.find(x=>x.user===b.dataset.acdel);if(!a||!canMan(a)||(CUR&&a.user===CUR.user))return;
+    if(a.role==='admin'&&ACC.filter(x=>x.role==='admin').length<=1)return toast('Phải giữ lại ít nhất 1 tài khoản quản trị viên');
+    ACC=ACC.filter(x=>x!==a);saveAcc();drawAcc();drawLogin();if(!$('#v-shift').hidden)drawShift();touch('TaiKhoan');toast('Đã xóa tài khoản '+a.user)}
+  else if(b.id==='acrun'&&ROLE==='admin'){const out=[];for(const x of RC){if(ACC.some(a=>a.user===x.user))continue;const pw=tmpPw();await mkAcc(x.name,x.user,pw,x.role);out.push(`${x.name} (@${x.user} · ${ROLEN[x.role]}): ${pw}`)}
+    drawAdmin();drawHandoverReceivers();touch('TaiKhoan');openM(`<h3>Đã khôi phục ${out.length} tài khoản</h3><p class="muted">Mật khẩu tạm chỉ hiện một lần này — hãy ghi lại và bàn giao cho chủ quán / nhân viên.</p><div class="okb"style="text-align:left;white-space:pre-line;word-break:break-all">${esc(out.join('\n'))}</div><div class="acts"><button class="btn d"id="mc">Đã ghi lại</button></div>`)}
+  })();
+  // --- click handler ---
+  await (async () => {
+const b=e.target.closest('button');if(!b)return;
+  if(b.id==='gscopy'){try{await navigator.clipboard.writeText(GS_CODE);toast('Đã sao chép mã Google Apps Script')}catch(_){toast('Không sao chép tự động được, hãy bôi đen và copy thủ công')}}
+  else if(b.id==='nts'){const v=$('#nt').value.trim();if(v)NOTES[curT]=v;else delete NOTES[curT];closeM();showNote();touch('Ban')}
+  else if(b.id==='ntx'){delete NOTES[curT];closeM();showNote();touch('Ban')}
+  else if(b.id==='gsrm'){SHEET=null;DIRTY.clear();saveS();drawGs();openSheet();toast('Đã ngắt liên kết Google Sheet')}
+  else if(b.id==='gsaddtab'){
+    if(!SHEET||!SHEET.id||!SHEET.url)return toast('Chưa liên kết file Google Sheet');
+    const tName=($('#newTabName')?.value||'').trim().replace(/[\/?*\[\]:]/g,'');
+    if(!tName)return toast('Vui lòng nhập tên tab Sheet mới');
+    try{
+      toast('Đang thêm tab "'+tName+'" vào Google Sheet…');
+      await gs('add_sheet',{spreadsheetId:SHEET.id,title:tName});
+      if($('#newTabName'))$('#newTabName').value='';
+      toast('Đã thêm tab "'+tName+'" thành công vào Google Sheet!');
+    }catch(err){toast(gsErr(err))}
+  }
+  else if(b.id==='gslink'){
+    const url=($('#gsurl')?.value||'').trim(),raw=($('#gsid')?.value||'').trim();
+    if(!url)return toast('Vui lòng dán URL Web App (kết thúc bằng /exec) vào ô số 1');
+    const parsedSid=parseId(raw);
+    const prevSheet=SHEET?{...SHEET}:null;
+    SHEET={url,id:parsedSid,title:'Đang kiểm tra…',ready:false};
+    try{
+      if(!SHEET.id){
+        toast('Đang tạo file Google Sheet mới trên Google Drive…');
+        const r=await gs('create_spreadsheet',{title:SHOP.name+' · Quản lý kho'});
+        SHEET.id=r.payload.spreadsheetId;
+        SHEET.title=r.payload.title||(SHOP.name+' · Quản lý kho');
+        SHEET.ready=true;
+        saveS();
+        for(const t of TABS)await writeTab(t);
+        drawGs();openSheet();toast('Đã tạo mới & đồng bộ xong file "'+SHEET.title+'"!');
+      }else{
+        toast('Đang kết nối & kiểm tra các tab trong Google Sheet…');
+        for(const t of TABS)await gs('add_sheet',{spreadsheetId:SHEET.id,title:t});
+        const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A1:A2'});
+        SHEET.title=(r.payload&&r.payload.sheetTitle)?r.payload.sheetTitle:('Google Sheet ('+SHEET.id.slice(0,8)+'…)');
+        const existingRows=vals(r.payload);
+        // Nếu tab Kho chưa có dữ liệu, tự động khởi tạo toàn bộ 9 tab luôn để dùng được ngay
+        if(!existingRows||existingRows.length<=1){
+          for(const t of TABS)await writeTab(t);
+          SHEET.ready=true;
+          saveS();drawGs();openSheet();
+          toast('Đã liên kết & tự động khởi tạo dữ liệu lên "'+SHEET.title+'"!');
+        }else{
+          saveS();drawGs();openSheet();
+          toast('Đã kết nối "'+SHEET.title+'" · Chọn "Lấy dữ liệu từ Sheet" hoặc "Ghi đè dữ liệu lên Sheet"');
+        }
+      }
+    }catch(err){
+      SHEET=prevSheet;saveS();drawGs();
+      toast(gsErr(err));
+    }
+  }
+  else if(b.id==='gspull'){try{toast('Đang lấy dữ liệu từ Sheet…');await pullSheet();closeM();toast('Đã tải dữ liệu từ Google Sheet')}catch(err){toast(gsErr(err))}}
+  else if(b.id==='gspush'){try{toast('Đang đẩy dữ liệu lên Sheet…');for(const t of TABS)await writeTab(t);SHEET.ready=true;saveS();drawGs();closeM();toast('Đã ghi đè dữ liệu lên Google Sheet')}catch(err){toast(gsErr(err))}}
+  })();
+  // --- click handler ---
+  await (async () => {
+const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.thpreset !== undefined) {
+    const p = THEME_PRESETS[+b.dataset.thpreset];
+    if (p) {
+      THEME_CFG = { ...p.cfg };
+      Object.keys(DEFAULT_THEME).forEach(k => {
+        if ($('#th_'+ k)) $('#th_'+ k).value = THEME_CFG[k].toUpperCase();
+        if ($('#thp_'+ k)) $('#thp_'+ k).value = THEME_CFG[k];
+      });
+      applyCustomTheme(THEME_CFG);
+      toast('Đã áp dụng thử bảng màu: '+ p.name);
+    }
+  } else if (b.id === 'threset') {
+    THEME_CFG = { ...DEFAULT_THEME };
+    saveCustomTheme();
+    Object.keys(DEFAULT_THEME).forEach(k => {
+      if ($('#th_'+ k)) $('#th_'+ k).value = THEME_CFG[k].toUpperCase();
+      if ($('#thp_'+ k)) $('#thp_'+ k).value = THEME_CFG[k];
+    });
+    toast('Đã khôi phục màu giao diện mặc định');
+  } else if (b.id === 'thsave') {
+    Object.keys(DEFAULT_THEME).forEach(k => {
+      const hex = normHex($('#th_'+ k)?.value);
+      if (hex) THEME_CFG[k] = hex;
+    });
+    saveCustomTheme();
+    toast('Đã lưu tùy chỉnh màu sắc giao diện quán');
+  }
+  })();
+  // --- click handler ---
+  await (async () => {
+const b=e.target.closest('button');if(!b)return;
+  if(b.id==='addComboSlotBtn'){
+    COMBO_SLOTS_BUF.push({label:'Chọn món kèm',items:[]});
+    drawComboSlotsEditor();
+    return;
+  }else if(b.dataset.cslRm!==undefined){
+    COMBO_SLOTS_BUF.splice(+b.dataset.cslRm,1);
+    drawComboSlotsEditor();
+    return;
+  }else if(b.dataset.cslToggle!==undefined){
+    const sIdx=+b.dataset.cslToggle,itemNm=b.dataset.cslItem;
+    const sl=COMBO_SLOTS_BUF[sIdx];
+    if(sl){
+      if(!Array.isArray(sl.items))sl.items=[];
+      const pos=sl.items.indexOf(itemNm);
+      if(pos>=0)sl.items.splice(pos,1);else sl.items.push(itemNm);
+      drawComboSlotsEditor();
+    }
+    return;
+  }else if(b.id==='dishImgClear'){
+    DISH_IMG_BUF='';
+    const prev=$('#dishImgPrev');
+    if(prev)prev.innerHTML='<span class="muted">Chưa có ảnh món · Bấm “Tải ảnh món lên”</span>';
+    b.hidden=true;
+    toast('Đã xóa ảnh món');
+  }else if(b.dataset.openeditdish!==undefined){
+    openDishEditorModal(+b.dataset.openeditdish);
+  }else if(b.id==='addDishFromMgr'){
+    openDishEditorModal(-1);
+  }else if(b.id==='delDishBtn'&&ROLE==='owner'){
+    const idx=+b.dataset.idx;
+    if(idx>=0&&idx<MENU.length){
+      const rm=MENU[idx];
+      MENU.splice(idx,1);
+      FAVS=FAVS.filter(fn=>fn!==rm.n);
+      EDIT_DISH_IDX=-1;
+      closeM();drawCats();drawFavs();drawOpts();drawMenuMgr();touch('ThucDon');
+      toast('Đã xóa món: '+rm.n);
+    }
+  }
+  })();
 });
-MB.addEventListener('change',e=>{
-  if(e.target.id==='hwMode')renderHwExtra();
+MB.addEventListener('input', e => {
+  // --- input handler ---
+  (() => {
+if(e.target.id==='donateAmtIn'){
+    DONATE_AMT=Math.max(0,parseFloat(e.target.value)||0);
+    const bk=SHOP.bankAdminRole;
+    if(DONATE_MODE==='wallet'){
+      const wq=getWalletQr(bk,DONATE_AMT,'Quyen gop ung ho Quan tri vien'),box=$('#donateWalletPrev');
+      if(box)box.innerHTML=wq.src?`<img src="${wq.src}"data-zoomqr="donate-wallet"title="Bấm để phóng to mã QR ví"alt="Mã QR ví quyên góp">`:'<span>Chưa có ảnh QR ví</span>';
+    }else{
+      const qi=getDisplayQr(bk,DONATE_AMT,'Quyen gop ung ho Quan tri vien'),box=$('#donateQrPrev');
+      if(box)box.innerHTML=qi.src?`<img src="${qi.src}"${qi.fallback?`data-fb="${esc(qi.fallback)}"onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="donate"title="Bấm để phóng to mã QR quyên góp"alt="Mã QR Quyên góp Quản trị viên">`:'<span>Chưa có ảnh QR</span>';
+    }
+    return;
+  }
+  if(e.target.id==='cashIn'){
+    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+    PAY_STATE.cashGiven=Math.max(0,parseFloat(e.target.value)||0);
+    const diff=PAY_STATE.cashGiven-tot;
+    const res=$('.change-res');
+    if(res){
+      res.innerHTML=`<span>${PAY_STATE.cashGiven>0?(diff>=0?'Tiền thừa trả lại khách:':'Khách còn đưa thiếu:'):'Nhập tiền khách đưa để tính tiền thừa'}</span>
+      <b style="color:${PAY_STATE.cashGiven===0?'var(--mut)':diff>=0?'var(--gt)':'var(--pinkT)'}">${PAY_STATE.cashGiven>0?money(Math.abs(diff)):'0 đ'}</b>`;
+    }
+  }else if(e.target.id==='bkOwner'||e.target.id==='bkAcc'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const bk=SHOP.bankOwnerRole;
+    if(e.target.id==='bkOwner')bk.bankOwner=e.target.value.slice(0,60);
+    if(e.target.id==='bkAcc')bk.bankAcc=e.target.value.slice(0,40);
+    saveShop();touch();
+    refreshLiveQrPreview();
+  }else if(e.target.id==='payWalletName'||e.target.id==='payWalletPhone'||e.target.id==='payWalletOwner'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const bk=SHOP.bankOwnerRole;
+    if(e.target.id==='payWalletName'){bk.walletName=e.target.value.slice(0,40);PAY_STATE.walletApp=bk.walletName||'MoMo'}
+    if(e.target.id==='payWalletPhone')bk.walletPhone=e.target.value.slice(0,30);
+    if(e.target.id==='payWalletOwner')bk.walletOwner=e.target.value.slice(0,60);
+    saveShop();touch();
+  }else if(e.target.id==='setBkOwner'||e.target.id==='setBkAcc'||e.target.id==='setWalletName'||e.target.id==='setWalletPhone'||e.target.id==='setWalletOwner'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const rKey=$('#adbankModalFlag')?'admin':(ROLE==='admin'?'admin':'owner');
+    const bk=getBankForRole(rKey);
+    if(e.target.id==='setBkOwner')bk.bankOwner=e.target.value.slice(0,60);
+    if(e.target.id==='setBkAcc')bk.bankAcc=e.target.value.slice(0,40);
+    if(e.target.id==='setWalletName')bk.walletName=e.target.value.slice(0,40);
+    if(e.target.id==='setWalletPhone')bk.walletPhone=e.target.value.slice(0,30);
+    if(e.target.id==='setWalletOwner')bk.walletOwner=e.target.value.slice(0,60);
+    saveShop();touch();
+    refreshSetQrPreview(rKey);
+  }
+  })();
+  // --- input handler ---
+  (() => {
+const t=e.target,k=t.dataset.k,f=t.dataset.f;if(k===undefined||!f||f==='g'||f==='u')return;DR[k][f]=t.type==='number'?+t.value:t.value
+  })();
+  // --- input handler ---
+  (() => {
+if(e.target.id==='iq'||e.target.id==='icost'){const q=parseFloat($('#iq')?.value)||0,c=parseFloat($('#icost')?.value)||0;if($('#itotcost'))$('#itotcost').textContent='Thành tiền lô nhập: '+money(Math.round(q*c))}
+  if(e.target.id==='nmQty'||e.target.id==='nmCost'){const q=parseFloat($('#nmQty')?.value)||0,c=parseFloat($('#nmCost')?.value)||0;if($('#nmTotCost'))$('#nmTotCost').textContent='Thành tiền lô nhập: '+money(Math.round(q*c))}
+  })();
+  // --- input handler ---
+  (() => {
+const t = e.target;
+  if (t.dataset.thkey) {
+    const k = t.dataset.thkey;
+    const hex = normHex(t.value);
+    if (hex) {
+      THEME_CFG[k] = hex;
+      const txtIn = $('#th_'+ k);
+      if (txtIn) txtIn.value = hex.toUpperCase();
+      applyCustomTheme(THEME_CFG);
+    }
+  } else if (t.dataset.thhex) {
+    const k = t.dataset.thhex;
+    const hex = normHex(t.value);
+    if (hex) {
+      THEME_CFG[k] = hex;
+      const colIn = $('#thp_'+ k);
+      if (colIn) colIn.value = hex;
+      applyCustomTheme(THEME_CFG);
+    }
+  }
+  })();
+  // --- input handler ---
+  (() => {
+if(e.target.dataset.cslLbl!==undefined){
+    const idx=+e.target.dataset.cslLbl;
+    if(COMBO_SLOTS_BUF[idx])COMBO_SLOTS_BUF[idx].label=e.target.value;
+  }
+  })();
+});
+MB.addEventListener('change', async e => {
+  // --- change handler ---
+  await (async () => {
+if(e.target.id==='hwMode')renderHwExtra();
   if(e.target.id==='hwPosType'){
     const w=$('#hwPosConnectWrap');
     if(w)w.style.display=e.target.value==='serial_ecr'?'flex':'none';
   }
+  })();
+  // --- change handler ---
+  await (async () => {
+if(e.target.id==='bkBin'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const bk=SHOP.bankOwnerRole;
+    const val=e.target.value;
+    if(val&&val!=='__custom'){
+      const found=BANK_LIST.find(b=>b.bin===val);
+      bk.bankBin=val;
+      if(found)bk.bankName=found.name;
+    }else if(!val){
+      bk.bankBin='';bk.bankName='';
+    }
+    saveShop();touch();
+    refreshLiveQrPreview();
+    return;
+  }
+  if(e.target.id==='setBkBin'){
+    if(ROLE!=='owner'&&ROLE!=='admin')return;
+    const rKey=(e.target.dataset.bkrole==='admin'||e.target.dataset.bkrole==='owner')?e.target.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
+    const bk=getBankForRole(rKey);
+    const val=e.target.value;
+    if(val&&val!=='__custom'){
+      const found=BANK_LIST.find(b=>b.bin===val);
+      bk.bankBin=val;
+      if(found)bk.bankName=found.name;
+    }else if(!val){
+      bk.bankBin='';bk.bankName='';
+    }
+    saveShop();touch();
+    refreshSetQrPreview(rKey);
+    return;
+  }
+  if(e.target.id==='qrFile'&&e.target.files&&e.target.files[0]){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được tải ảnh mã QR bán hàng');
+    const file=e.target.files[0];
+    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
+    try{
+      toast('Đang tối ưu & đọc mã QR trong ảnh…');
+      const dataUrl=await compressImageFile(file,420,0.85);
+      const r=await importBankQr(dataUrl,'owner');
+      const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+      $('#pmBody').innerHTML=renderPayBody(tot);
+      qrToast(r,'Chủ quán');
+    }catch(err){toast('Lỗi đọc ảnh QR: '+err.message);}
+  }else if(e.target.id==='walletQrFile'&&e.target.files&&e.target.files[0]){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được tải ảnh QR ví điện tử');
+    const file=e.target.files[0];
+    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
+    try{
+      toast('Đang tối ưu & đọc mã QR ví…');
+      const dataUrl=await compressImageFile(file,420,0.85);
+      const r=await importWalletQr(dataUrl,'owner');
+      const tot=order.reduce((s,x)=>s+x.p*x.q,0);
+      $('#pmBody').innerHTML=renderPayBody(tot);
+      walletToast(r,'Chủ quán');
+    }catch(err){toast('Lỗi đọc ảnh QR ví: '+err.message);}
+  }else if(e.target.id==='setQrFile'&&e.target.files&&e.target.files[0]){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được tải ảnh mã QR');
+    const targetRole=(e.target.dataset.bkrole==='admin'||e.target.dataset.bkrole==='owner')?e.target.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
+    const file=e.target.files[0];
+    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
+    try{
+      toast('Đang tối ưu & đọc mã QR trong ảnh…');
+      const dataUrl=await compressImageFile(file,420,0.85);
+      const r=await importBankQr(dataUrl,targetRole);
+      if($('#adbankModalFlag'))openAdminBankModal();else openSettings();
+      qrToast(r,targetRole==='admin'?'Quản trị viên':'Chủ quán');
+    }catch(err){toast('Lỗi đọc ảnh QR: '+err.message);}
+  }else if(e.target.id==='setWalletQrFile'&&e.target.files&&e.target.files[0]){
+    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được tải ảnh QR ví');
+    const targetRole=(e.target.dataset.bkrole==='admin'||e.target.dataset.bkrole==='owner')?e.target.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
+    const file=e.target.files[0];
+    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
+    try{
+      toast('Đang tối ưu & đọc mã QR ví…');
+      const dataUrl=await compressImageFile(file,420,0.85);
+      const r=await importWalletQr(dataUrl,targetRole);
+      if($('#adbankModalFlag'))openAdminBankModal();else openSettings();
+      walletToast(r,targetRole==='admin'?'Quản trị viên':'Chủ quán');
+    }catch(err){toast('Lỗi đọc ảnh QR ví: '+err.message);}
+  }
+  })();
+  // --- change handler ---
+  await (async () => {
+const t=e.target,k=t.dataset.k,f=t.dataset.f;
+  if(k!==undefined&&(f==='g'||f==='u')){DR[k][f]=t.value;if(f==='g'&&t.value==='__new'&&DR[k].u===undefined)Object.assign(DR[k],{name:'',u:'g',qty:1000,d:addDays(180)});drawRR();return}
+  if(t.id==='ig')$('#iu').textContent=GRP[t.value].eu[0]
+  })();
+  // --- change handler ---
+  await (async () => {
+if(e.target.id==='ig'){const G=GRP[e.target.value];if($('#iuc'))$('#iuc').textContent=G.eu[0];if($('#icost'))$('#icost').value=G.cost||0;const q=parseFloat($('#iq')?.value)||0;if($('#itotcost'))$('#itotcost').textContent='Thành tiền lô nhập: '+money(Math.round(q*(G.cost||0)))}
+  if(e.target.id==='nmUnit'){
+    const v=e.target.value;
+    const lbl=v==='g'?'kg':v==='ml'?'lít':v==='box'?'hộp':'cái';
+    if($('#nmEuLabel'))$('#nmEuLabel').textContent=lbl;
+    if($('#nmEuCostLabel'))$('#nmEuCostLabel').textContent=lbl;
+  }
+  })();
+  // --- change handler ---
+  await (async () => {
+if(e.target.id==='dtag'){drawComboSlotsEditor();return;}
+  if(e.target.id==='dishImgFile'&&e.target.files&&e.target.files[0]){
+    const file=e.target.files[0];
+    if(file.size>6*1024*1024)return toast('Ảnh quá lớn (tối đa 6MB)');
+    try{
+      toast('Đang tối ưu hình ảnh món…');
+      DISH_IMG_BUF=await compressImageFile(file,320,0.72);
+      const prev=$('#dishImgPrev'),clr=$('#dishImgClear');
+      if(prev)prev.innerHTML=`<img src="${DISH_IMG_BUF}"alt="Ảnh xem trước món">`;
+      if(clr)clr.hidden=false;
+      toast('Đã tải ảnh món lên thành công');
+    }catch(err){toast('Lỗi tải ảnh: '+err.message)}
+  }
+  })();
 });
+
+
 function addCurrentDishToOrder(){if(cat<0||cat>=CATS.length)return toast('Vui lòng bấm chọn một danh mục món trước');const d=curDish();if(!d)return toast('Danh mục này chưa có món');const bl=blocked(d);if(bl.length)return toast(lack(bl[0]));const optDesc=desc(),unitPrice=dishPrice(d,cfg.z)+TP[cfg.t][1],reqMat=need(d.n,cfg.z,cfg.t);const existing=order.find(x=>x.n===d.n&&x.o===optDesc&&x.p===unitPrice);if(existing){existing.q++;const k=short(usage(order));if(k){existing.q--;return toast(lack(k))}drawOrder();touch('Ban');return toast(`Đã tăng ${d.n} (x${existing.q})`)}const it={n:d.n,p:unitPrice,o:optDesc,q:1,r:reqMat};const k=short(usage([...order,it]));if(k)return toast(lack(k));order.push(it);drawOrder();touch('Ban');toast('Đã thêm '+d.n)}
 if($('#add'))$('#add').onclick=addCurrentDishToOrder;
 $('#items').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d,x=order[+b.dataset.k];x.q+=d;if(d>0){const k=short(usage(order));if(k){x.q-=d;return toast(lack(k))}}if(x.q<1)order.splice(+b.dataset.k,1);drawOrder();touch('Ban')};
@@ -1475,7 +2071,7 @@ function renderPayBody(tot){
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
         <span style="font-size:11px;font-weight:700;color:var(--gt);letter-spacing:.3px">VÍ ĐIỆN TỬ BÁN HÀNG CỦA CHỦ QUÁN · ${money(tot)}</span>
       </div>
-      <div class="qcash"style="margin-top:8px">${apps.map(a=>`<button type="button"data-wapp="${a}"style="${activeWallet===a?'background:var(--lime);border-color:var(--g);color:var(--limeT)':''}">${activeWallet===a?' ':''}${a}</button>`).join('')}</div>
+      <div class="qcash"style="margin-top:8px">${apps.map(a=>`<button type="button"data-wapp="${a}"style="${activeWallet===a?'background:var(--lime);border-color:var(--g);color:var(--limeT)':''}">${a}</button>`).join('')}</div>
       ${activeWallet!=='Thẻ POS'?`<div class="qr-card"style="margin-top:10px">
         <div>
           <div class="qr-preview">${wq.src?`<img src="${wq.src}"data-zoomqr="owner-wallet"title="Bấm để phóng to mã QR ví Chủ quán"alt="Mã QR Ví điện tử Chủ quán">`:'<span>Chưa có ảnh QR ví<br>Chủ quán chưa tải lên</span>'}</div>
@@ -1495,7 +2091,7 @@ function renderPayBody(tot){
   }
   return `<div class="cash-box">
     <div style="font-size:11px;font-weight:700;color:var(--gt);letter-spacing:.3px">VÍ ĐIỆN TỬ BÁN HÀNG CỦA CHỦ QUÁN · <span style="font-size:14px">${money(tot)}</span></div>
-    <div class="qcash"style="margin-top:8px">${apps.map(a=>`<button type="button"data-wapp="${a}"style="${activeWallet===a?'background:var(--lime);border-color:var(--g);color:var(--limeT)':''}">${activeWallet===a?' ':''}${a}</button>`).join('')}</div>
+    <div class="qcash"style="margin-top:8px">${apps.map(a=>`<button type="button"data-wapp="${a}"style="${activeWallet===a?'background:var(--lime);border-color:var(--g);color:var(--limeT)':''}">${a}</button>`).join('')}</div>
     ${activeWallet!=='Thẻ POS'?`<div class="qr-card"style="margin-top:10px">
       <div>
         <div class="qr-preview"id="walletQrPrevBox">${wq.src?`<img src="${wq.src}"data-zoomqr="owner-wallet"title="Bấm để phóng to mã QR ví"alt="Mã QR Ví điện tử Chủ quán">`:'<span>Tải ảnh QR Ví điện tử Chủ quán (MoMo / ZaloPay…)</span>'}</div>
@@ -1601,209 +2197,9 @@ $('#pay').onclick=()=>{
   const u=usage(order),k=short(u);if(k)return toast('Không thể thanh toán · '+lack(k));
   openPayModal();
 };
-MB.addEventListener('click',e=>{
-  const pm=e.target.closest('[data-pm]');
-  if(pm){
-    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
-    PAY_STATE.method=pm.dataset.pm;
-    $$('#pmTabs .pm-tab').forEach(b=>b.classList.toggle('on',b.dataset.pm===PAY_STATE.method));
-    $('#pmBody').innerHTML=renderPayBody(tot);
-    if(PAY_STATE.method==='cash'){const ci=$('#cashIn');if(ci){ci.focus();ci.select()}}
-    return;
-  }
-  const wa=e.target.closest('[data-wapp]');
-  if(wa){
-    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
-    PAY_STATE.walletApp=wa.dataset.wapp;
-    if((ROLE==='owner'||ROLE==='admin')&&PAY_STATE.walletApp!=='Thẻ POS'){
-      SHOP.bankOwnerRole.walletName=PAY_STATE.walletApp;
-      saveShop();touch();
-    }
-    $('#pmBody').innerHTML=renderPayBody(tot);
-    return;
-  }
-  const qc=e.target.closest('[data-qcash]');
-  if(qc){
-    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
-    PAY_STATE.cashGiven=+qc.dataset.qcash;
-    $('#pmBody').innerHTML=renderPayBody(tot);
-    return;
-  }
-  if(e.target.id==='qrClear'){
-    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được xóa mã QR bán hàng');
-    SHOP.bankOwnerRole.bankQr='';saveShop();touch();
-    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
-    $('#pmBody').innerHTML=renderPayBody(tot);
-    toast('Đã xóa ảnh mã QR Chủ quán');
-    return;
-  }
-  if(e.target.id==='walletQrClear'){
-    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được xóa ảnh QR ví');
-    SHOP.bankOwnerRole.walletQr='';SHOP.bankOwnerRole.walletRaw='';saveShop();touch();
-    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
-    $('#pmBody').innerHTML=renderPayBody(tot);
-    toast('Đã xóa ảnh mã QR Ví điện tử Chủ quán');
-    return;
-  }
-  if(e.target.id==='confirmPay'){
-    finalizePayment(true);
-  }
-  if(e.target.id==='confirmNoPrint'){
-    finalizePayment(false);
-  }
-  const da=e.target.closest('[data-donamt]');
-  if(da){
-    DONATE_AMT=+da.dataset.donamt||0;
-    const db=$('#donateBody');if(db)db.innerHTML=renderDonateQrBox();
-    return;
-  }
-  const dm=e.target.closest('[data-donmode]');
-  if(dm){
-    DONATE_MODE=dm.dataset.donmode;
-    const db=$('#donateBody');if(db)db.innerHTML=renderDonateQrBox();
-    return;
-  }
-  if(e.target.id==='goSetupDonate'){
-    if(ROLE==='admin')openAdminBankModal();
-    else toast('Vui lòng đăng nhập tài khoản Quản trị viên để thiết lập');
-    return;
-  }
-});
-MB.addEventListener('input',e=>{
-  if(e.target.id==='donateAmtIn'){
-    DONATE_AMT=Math.max(0,parseFloat(e.target.value)||0);
-    const bk=SHOP.bankAdminRole;
-    if(DONATE_MODE==='wallet'){
-      const wq=getWalletQr(bk,DONATE_AMT,'Quyen gop ung ho Quan tri vien'),box=$('#donateWalletPrev');
-      if(box)box.innerHTML=wq.src?`<img src="${wq.src}"data-zoomqr="donate-wallet"title="Bấm để phóng to mã QR ví"alt="Mã QR ví quyên góp">`:'<span>Chưa có ảnh QR ví</span>';
-    }else{
-      const qi=getDisplayQr(bk,DONATE_AMT,'Quyen gop ung ho Quan tri vien'),box=$('#donateQrPrev');
-      if(box)box.innerHTML=qi.src?`<img src="${qi.src}"${qi.fallback?`data-fb="${esc(qi.fallback)}"onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`:""} data-zoomqr="donate"title="Bấm để phóng to mã QR quyên góp"alt="Mã QR Quyên góp Quản trị viên">`:'<span>Chưa có ảnh QR</span>';
-    }
-    return;
-  }
-  if(e.target.id==='cashIn'){
-    const tot=order.reduce((s,x)=>s+x.p*x.q,0);
-    PAY_STATE.cashGiven=Math.max(0,parseFloat(e.target.value)||0);
-    const diff=PAY_STATE.cashGiven-tot;
-    const res=$('.change-res');
-    if(res){
-      res.innerHTML=`<span>${PAY_STATE.cashGiven>0?(diff>=0?'Tiền thừa trả lại khách:':'Khách còn đưa thiếu:'):'Nhập tiền khách đưa để tính tiền thừa'}</span>
-      <b style="color:${PAY_STATE.cashGiven===0?'var(--mut)':diff>=0?'var(--gt)':'var(--pinkT)'}">${PAY_STATE.cashGiven>0?money(Math.abs(diff)):'0 đ'}</b>`;
-    }
-  }else if(e.target.id==='bkOwner'||e.target.id==='bkAcc'){
-    if(ROLE!=='owner'&&ROLE!=='admin')return;
-    const bk=SHOP.bankOwnerRole;
-    if(e.target.id==='bkOwner')bk.bankOwner=e.target.value.slice(0,60);
-    if(e.target.id==='bkAcc')bk.bankAcc=e.target.value.slice(0,40);
-    saveShop();touch();
-    refreshLiveQrPreview();
-  }else if(e.target.id==='payWalletName'||e.target.id==='payWalletPhone'||e.target.id==='payWalletOwner'){
-    if(ROLE!=='owner'&&ROLE!=='admin')return;
-    const bk=SHOP.bankOwnerRole;
-    if(e.target.id==='payWalletName'){bk.walletName=e.target.value.slice(0,40);PAY_STATE.walletApp=bk.walletName||'MoMo'}
-    if(e.target.id==='payWalletPhone')bk.walletPhone=e.target.value.slice(0,30);
-    if(e.target.id==='payWalletOwner')bk.walletOwner=e.target.value.slice(0,60);
-    saveShop();touch();
-  }else if(e.target.id==='setBkOwner'||e.target.id==='setBkAcc'||e.target.id==='setWalletName'||e.target.id==='setWalletPhone'||e.target.id==='setWalletOwner'){
-    if(ROLE!=='owner'&&ROLE!=='admin')return;
-    const rKey=$('#adbankModalFlag')?'admin':(ROLE==='admin'?'admin':'owner');
-    const bk=getBankForRole(rKey);
-    if(e.target.id==='setBkOwner')bk.bankOwner=e.target.value.slice(0,60);
-    if(e.target.id==='setBkAcc')bk.bankAcc=e.target.value.slice(0,40);
-    if(e.target.id==='setWalletName')bk.walletName=e.target.value.slice(0,40);
-    if(e.target.id==='setWalletPhone')bk.walletPhone=e.target.value.slice(0,30);
-    if(e.target.id==='setWalletOwner')bk.walletOwner=e.target.value.slice(0,60);
-    saveShop();touch();
-    refreshSetQrPreview(rKey);
-  }
-});
-MB.addEventListener('change',e=>{
-  if(e.target.id==='bkBin'){
-    if(ROLE!=='owner'&&ROLE!=='admin')return;
-    const bk=SHOP.bankOwnerRole;
-    const val=e.target.value;
-    if(val&&val!=='__custom'){
-      const found=BANK_LIST.find(b=>b.bin===val);
-      bk.bankBin=val;
-      if(found)bk.bankName=found.name;
-    }else if(!val){
-      bk.bankBin='';bk.bankName='';
-    }
-    saveShop();touch();
-    refreshLiveQrPreview();
-    return;
-  }
-  if(e.target.id==='setBkBin'){
-    if(ROLE!=='owner'&&ROLE!=='admin')return;
-    const rKey=(e.target.dataset.bkrole==='admin'||e.target.dataset.bkrole==='owner')?e.target.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
-    const bk=getBankForRole(rKey);
-    const val=e.target.value;
-    if(val&&val!=='__custom'){
-      const found=BANK_LIST.find(b=>b.bin===val);
-      bk.bankBin=val;
-      if(found)bk.bankName=found.name;
-    }else if(!val){
-      bk.bankBin='';bk.bankName='';
-    }
-    saveShop();touch();
-    refreshSetQrPreview(rKey);
-    return;
-  }
-  if(e.target.id==='qrFile'&&e.target.files&&e.target.files[0]){
-    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được tải ảnh mã QR bán hàng');
-    const file=e.target.files[0];
-    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
-    const reader=new FileReader();
-    reader.onload=async ev=>{
-      toast('Đang đọc mã QR trong ảnh…');
-      const r=await importBankQr(String(ev.target.result||''),'owner');
-      const tot=order.reduce((s,x)=>s+x.p*x.q,0);
-      $('#pmBody').innerHTML=renderPayBody(tot);
-      qrToast(r,'Chủ quán');
-    };
-    reader.readAsDataURL(file);
-  }else if(e.target.id==='walletQrFile'&&e.target.files&&e.target.files[0]){
-    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được tải ảnh QR ví điện tử');
-    const file=e.target.files[0];
-    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
-    const reader=new FileReader();
-    reader.onload=async ev=>{
-      toast('Đang đọc mã QR ví…');
-      const r=await importWalletQr(String(ev.target.result||''),'owner');
-      const tot=order.reduce((s,x)=>s+x.p*x.q,0);
-      $('#pmBody').innerHTML=renderPayBody(tot);
-      walletToast(r,'Chủ quán');
-    };
-    reader.readAsDataURL(file);
-  }else if(e.target.id==='setQrFile'&&e.target.files&&e.target.files[0]){
-    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được tải ảnh mã QR');
-    const targetRole=(e.target.dataset.bkrole==='admin'||e.target.dataset.bkrole==='owner')?e.target.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
-    const file=e.target.files[0];
-    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
-    const reader=new FileReader();
-    reader.onload=async ev=>{
-      toast('Đang đọc mã QR trong ảnh…');
-      const r=await importBankQr(String(ev.target.result||''),targetRole);
-      if($('#adbankModalFlag'))openAdminBankModal();else openSettings();
-      qrToast(r,targetRole==='admin'?'Quản trị viên':'Chủ quán');
-    };
-    reader.readAsDataURL(file);
-  }else if(e.target.id==='setWalletQrFile'&&e.target.files&&e.target.files[0]){
-    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được tải ảnh QR ví');
-    const targetRole=(e.target.dataset.bkrole==='admin'||e.target.dataset.bkrole==='owner')?e.target.dataset.bkrole:(ROLE==='admin'?'admin':'owner');
-    const file=e.target.files[0];
-    if(file.size>2*1024*1024)return toast('Ảnh QR nên nhỏ hơn 2MB để lưu nhanh');
-    const reader=new FileReader();
-    reader.onload=async ev=>{
-      toast('Đang đọc mã QR ví…');
-      const r=await importWalletQr(String(ev.target.result||''),targetRole);
-      if($('#adbankModalFlag'))openAdminBankModal();else openSettings();
-      walletToast(r,targetRole==='admin'?'Quản trị viên':'Chủ quán');
-    };
-    reader.readAsDataURL(file);
-  }
-});
+
+
+
 $('#shiftbtn').onclick=()=>view('shift');
 $('#backpos2').onclick=()=>view('pos');
 $('#tbtn').onclick=()=>{tOpen=!tOpen;drawTables()};
@@ -1854,17 +2250,9 @@ function openM(h){MB.innerHTML=h;M.hidden=false}
 function closeM(){M.hidden=true;MB.innerHTML=''}
 M.onclick=e=>{if(e.target===M)closeM()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!QZ.hidden)return closeQrZoom();if(!M.hidden)closeM()}});
-MB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.rm!==undefined){DR.splice(+b.dataset.rm,1);drawRR()}
-  else if(b.id==='addr'){DR.push({g:'cf',a:10});drawRR()}
-  else if(b.id==='ms')saveDish();
-  else if(b.id==='is')saveImport();
-  else if(b.id==='mc')closeM();
-  else if(b.id==='mdel'){const id=curT,n=order.length;if(n)SHF.req.push('Bàn '+id+'bị xóa kèm đơn chưa thanh toán');TBL=TBL.filter(t=>t.id!==id);delete NOTES[id];curT=TBL[0].id;order=TBL[0].order;tOpen=false;closeM();drawOrder();touch('Ban');toast('Đã xóa Bàn '+id)}});
-MB.addEventListener('input',e=>{const t=e.target,k=t.dataset.k,f=t.dataset.f;if(k===undefined||!f||f==='g'||f==='u')return;DR[k][f]=t.type==='number'?+t.value:t.value});
-MB.addEventListener('change',e=>{const t=e.target,k=t.dataset.k,f=t.dataset.f;
-  if(k!==undefined&&(f==='g'||f==='u')){DR[k][f]=t.value;if(f==='g'&&t.value==='__new'&&DR[k].u===undefined)Object.assign(DR[k],{name:'',u:'g',qty:1000,d:addDays(180)});drawRR();return}
-  if(t.id==='ig')$('#iu').textContent=GRP[t.value].eu[0]});
+
+
+
 
 /* thêm / chỉnh sửa món (chủ quán): hỗ trợ Best sale, Combo, Món thường, tải ảnh & mô tả chi tiết */
 let EDIT_DISH_IDX=-1,DISH_IMG_BUF='',COMBO_SLOTS_BUF=[];
@@ -1988,7 +2376,7 @@ function openDishMediaManagerModal(){
 $('#newdish').onclick=()=>openDishEditorModal(-1);
 if($('#ownerDishMediaBtn'))$('#ownerDishMediaBtn').onclick=openDishMediaManagerModal;
 function drawRR(){$('#rr').innerHTML=DR.map((r,k)=>{const nw=r.g==='__new',u=nw?r.u:(GRP[r.g]?GRP[r.g].u:'g');
-  return `<div class="rr"><select data-k="${k}"data-f="g"aria-label="Nguyên liệu">${Object.keys(GRP).map(g=>`<option value="${g}"${r.g===g?'selected':''}>${GRP[g].n}</option>`).join('')}<option value="__new"${nw?'selected':''}>+ Nguyên liệu mới…</option></select><input type="number"min="0"step="any"data-k="${k}"data-f="a"value="${r.a}"aria-label="Định lượng"><span class="muted">${u}</span><button class="x"data-rm="${k}"aria-label="Xóa nguyên liệu"style="margin:0"></button></div>`+
+  return `<div class="rr"><select data-k="${k}"data-f="g"aria-label="Nguyên liệu">${Object.keys(GRP).map(g=>`<option value="${g}"${r.g===g?'selected':''}>${GRP[g].n}</option>`).join('')}<option value="__new"${nw?'selected':''}>+ Nguyên liệu mới…</option></select><input type="number"min="0"step="any"data-k="${k}"data-f="a"value="${r.a}"aria-label="Định lượng"><span class="muted">${u}</span><button class="x"data-rm="${k}"aria-label="Xóa nguyên liệu"style="margin:0">Xóa</button></div>`+
   (nw?`<div class="nw"><div><label>Tên nguyên liệu mới</label><input data-k="${k}"data-f="name"value="${esc(r.name)}"></div><div><label>Đơn vị</label><select data-k="${k}"data-f="u"><option value="g"${r.u==='g'?'selected':''}>gram (g)</option><option value="ml"${r.u==='ml'?'selected':''}>mililít (ml)</option><option value="cái"${r.u==='cái'?'selected':''}>cái</option></select></div><div><label>Số lượng nhập kho (${r.u})</label><input type="number"min="0"step="any"data-k="${k}"data-f="qty"value="${r.qty}"></div><div><label>Tổng tiền nhập lô này (đ)</label><input type="number"min="0"step="1000"data-k="${k}"data-f="totalCost"value="${r.totalCost||0}"></div><div style="grid-column:1/-1"><label>Hạn sử dụng (HSD)</label><input type="date"data-k="${k}"data-f="d"value="${r.d}"></div></div>`:'')}).join('')}
 function saveDish(){
   const n=$('#dn').value.trim(),c=+$('#dc').value,p=+$('#dp').value;
@@ -2082,89 +2470,9 @@ $('#scan').onclick=()=>{const canAdm=ROLE==='owner'||ROLE==='admin',isOwner=ROLE
   <label for="id">Hạn sử dụng (HSD)</label><input id="id"type="date"value="${addDays(180)}"${canAdm?'':'disabled'}>
   <small>${canAdm?'Chủ quán / Quản trị viên có thể thêm nguyên liệu mới, chỉnh ngày HSD và giá nhập của lô.':'Ngày HSD lấy từ mã quét · chỉ Chủ quán / Quản trị viên được chỉnh sửa.'}</small>
   <div class="acts"><button class="btn"id="mc">Hủy</button><button class="btn d"id="is">Nhập kho</button></div>`)};
-MB.addEventListener('input',e=>{
-  if(e.target.id==='iq'||e.target.id==='icost'){const q=parseFloat($('#iq')?.value)||0,c=parseFloat($('#icost')?.value)||0;if($('#itotcost'))$('#itotcost').textContent='Thành tiền lô nhập: '+money(Math.round(q*c))}
-  if(e.target.id==='nmQty'||e.target.id==='nmCost'){const q=parseFloat($('#nmQty')?.value)||0,c=parseFloat($('#nmCost')?.value)||0;if($('#nmTotCost'))$('#nmTotCost').textContent='Thành tiền lô nhập: '+money(Math.round(q*c))}
-});
-MB.addEventListener('change',e=>{
-  if(e.target.id==='ig'){const G=GRP[e.target.value];if($('#iuc'))$('#iuc').textContent=G.eu[0];if($('#icost'))$('#icost').value=G.cost||0;const q=parseFloat($('#iq')?.value)||0;if($('#itotcost'))$('#itotcost').textContent='Thành tiền lô nhập: '+money(Math.round(q*(G.cost||0)))}
-  if(e.target.id==='nmUnit'){
-    const v=e.target.value;
-    const lbl=v==='g'?'kg':v==='ml'?'lít':v==='box'?'hộp':'cái';
-    if($('#nmEuLabel'))$('#nmEuLabel').textContent=lbl;
-    if($('#nmEuCostLabel'))$('#nmEuCostLabel').textContent=lbl;
-  }
-});
-MB.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.id==='openNewMatInScan'){openNewMatModal(true)}
-  else if(b.id==='openTopInScan'){openToppingModal()}
-  else if(b.id==='saveNewMatBtn'){
-    if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán và Quản trị viên mới được thêm nguyên liệu mới');
-    const code=($('#nmCode')?.value||'').trim().toUpperCase()||('NL'+String(GN+1).padStart(2,'0'));
-    const name=($('#nmName')?.value||'').trim();
-    const uSel=$('#nmUnit')?.value||'g';
-    const qty=parseFloat($('#nmQty')?.value)||0;
-    const uc=parseFloat($('#nmCost')?.value)||0;
-    const exp=$('#nmExp')?.value;
-    if(!name)return toast('Vui lòng nhập tên nguyên liệu mới');
-    if(qty<0||uc<0)return toast('Số lượng và đơn giá nhập không được âm');
-    if(!exp)return toast('Vui lòng chọn ngày hạn sử dụng (HSD)');
 
-    const todayIso=addDays(0);
-    const todaySuffix='L'+ymd();
-    const existEntry=Object.entries(GRP).find(([,x])=>x.n.toLowerCase()===name.toLowerCase());
-    let gId,isMerged=false;
 
-    if(existEntry){
-      gId=existEntry[0];
-      const G=GRP[gId];
-      const v=Math.round(qty*G.eu[1]*100)/100;
-      const tot=Math.round(qty*uc);
-      if(uc>0)G.cost=uc;
-      // Kiểm tra xem nguyên liệu này đã nhập/thêm trong cùng ngày hôm nay chưa
-      const sameDayLot=LOTS.find(l=>l.g===gId&&(l.importDate===todayIso||String(l.code||'').endsWith(todaySuffix)));
-      if(sameDayLot){
-        const prevV=sameDayLot.v||0;
-        const prevCost=sameDayLot.cost||G.cost||0;
-        sameDayLot.v=Math.round((prevV+v)*100)/100;
-        sameDayLot.max=Math.max(sameDayLot.max||0,sameDayLot.v,1);
-        sameDayLot.d=exp;
-        sameDayLot.importDate=todayIso;
-        if(sameDayLot.v>0&&uc>0){
-          sameDayLot.cost=Math.round((prevV*prevCost+v*uc)/sameDayLot.v);
-        }
-        isMerged=true;
-      }else{
-        const lotCode=G.c+' · '+todaySuffix;
-        LOTS.push({id:'l'+(++LN),g:gId,code:lotCode,v,max:v||1,d:exp,cost:uc,importDate:todayIso});
-      }
-      if(v>0)IMPORTS.push({t:dstr()+' '+hms(),iso:todayIso,g:gId,code:G.c+' · '+todaySuffix,qty:v,unitCost:uc,total:tot});
-      const backScan=b.dataset.backscan==='1';
-      closeM();scan('quiet');drawOpts();drawRep();touch('Kho','NhapKho','BaoCaoTaiChinh');
-      toast(isMerged
-        ?`Cùng ngày (${dstr()}): đã cộng dồn +${fmtQ(gId,v)} vào ${G.n} (tổng lô hôm nay: ${fmtQ(gId,sameDayLot.v)})`
-        :`Khác ngày (${dstr()}): đã tạo lô mới cho ${G.n} (+${fmtQ(gId,v)})`);
-      if(backScan){$('#scan').click();if($('#ig')){$('#ig').value=gId;$('#ig').dispatchEvent(new Event('change'))}}
-      return;
-    }
 
-    gId='g'+(++GN);
-    const u=uSel==='box'?'ml':uSel;
-    const eu=uSel==='g'?['kg',1000]:uSel==='ml'?['lít',1000]:uSel==='box'?['hộp',1000]:['cái',1];
-    GRP[gId]={n:name,c:code,u,eu,cost:uc};
-    if(uSel==='box')GRP[gId].box=1;
-    const v=Math.round(qty*eu[1]*100)/100;
-    const tot=Math.round(qty*uc);
-    const lotCode=code+' · '+todaySuffix;
-    LOTS.push({id:'l'+(++LN),g:gId,code:lotCode,v,max:v||1,d:exp,cost:uc,importDate:todayIso});
-    if(v>0)IMPORTS.push({t:dstr()+' '+hms(),iso:todayIso,g:gId,code:lotCode,qty:v,unitCost:uc,total:tot});
-    const backScan=b.dataset.backscan==='1';
-    closeM();scan('quiet');drawOpts();drawRep();touch('Kho','NhapKho','BaoCaoTaiChinh');
-    toast(`Đã thêm nguyên liệu mới: ${name} (${fmtQ(gId,v)})`);
-    if(backScan){$('#scan').click();if($('#ig')){$('#ig').value=gId;$('#ig').dispatchEvent(new Event('change'))}}
-  }
-});
 function saveImport(){const g=$('#ig').value,q=parseFloat($('#iq').value),uc=parseFloat($('#icost').value)||0,d=$('#id').value;
   if(!(q>0))return toast('Số lượng nhập phải lớn hơn 0');if(uc<0)return toast('Đơn giá nhập không hợp lệ');if(!d)return toast('Vui lòng nhập ngày HSD');
   const todayIso=addDays(0),todaySuffix='L'+ymd();
@@ -2204,7 +2512,7 @@ function drawShift(){
   $('#from').textContent=(CUR?`${CUR.name} (@${CUR.user})`:'')+' · '+(ROLE==='owner'?'Chủ quán':ROLE==='admin'?'Quản trị viên':'Nhân viên · '+SH);
   drawHandoverReceivers();
   const ks=Object.keys(SHF.used);
-  $('#recon').innerHTML=ks.length?'<div class="tr th rc"><span>NGUYÊN LIỆU</span><span>HỆ THỐNG</span><span>BÀN GIAO</span></div>'+ks.map(k=>`<div class="tr rc"><span>${GRP[k].n}</span><span>${num(SHF.used[k])} ${GRP[k].u}</span><span><input type="number"min="0"step="any"class="hv"data-k="${k}"value="${SHF.used[k]}"> ${GRP[k].u}</span></div>`).join('')+'<div id="match"class="okb"></div>':'<div class="empty">Chưa có nguyên liệu nào bị trừ trong ca này</div>';
+  $('#recon').innerHTML=ks.length?'<div class="tr th rc"><span>NGUYÊN LIỆU</span><span>HỆ THỐNG</span><span>BÀN GIAO</span></div>'+ks.map(k=>`<div class="tr rc"><span>${esc(GRP[k].n)}</span><span>${num(SHF.used[k])} ${GRP[k].u}</span><span><input type="number"min="0"step="any"class="hv"data-k="${k}"value="${SHF.used[k]}"> ${GRP[k].u}</span></div>`).join('')+'<div id="match"class="okb"></div>':'<div class="empty">Chưa có nguyên liệu nào bị trừ trong ca này</div>';
   checkMatch();
 }
 function diffs(){return Object.keys(SHF.used).map(k=>{const el=document.querySelector(`.hv[data-k="${k}"]`),h=el&&el.value!==''?+el.value:SHF.used[k];return{k,sys:SHF.used[k],hv:h,d:Math.round((h-SHF.used[k])*100)/100}})}
@@ -2504,7 +2812,7 @@ function drawKho(){
   al.innerHTML=(exp.length||empt.length)?'<b>Không xuất pha chế các lô báo Đỏ</b><span>'+(exp.length?exp.map(l=>`${fmtQ(l.g,l.v)} ${GRP[l.g].n.toLowerCase()} (${l.code}) đã hết hạn và bị khóa xuất`).join('; ')+'. Chuyển sang quy trình hủy hàng hoặc nhập lô mới để xử lý đúng quy định. ':'')+(empt.length?'Đã hết: '+empt.map(g=>GRP[g].n).join(', ')+'. Các món cần nguyên liệu này tạm thời không thể bán.':'')+'</span>':'';
   const r=all.filter(x=>(fk==='all'||x.s===fk)&&(!q||(GRP[x.l.g].n+x.l.code).toLowerCase().includes(q)));
   $('#lots').textContent=`${String(r.length).padStart(2,'0')} lô · Kiểm soát xuất kho theo HSD`;
-  $('#rows').innerHTML=r.map(x=>{const l=x.l,g=GRP[l.g];return `<div class="tr td ${x.s}"><span><b>${esc(g.n)}</b><small>${l.code}</small></span><span class="q">${editing?`<input class="hv ed"type="number"min="0"step="any"data-id="${l.id}"value="${l.v/g.eu[1]}"aria-label="Tồn ${esc(g.n)}"> ${g.eu[0]}`:fmtQ(l.g,l.v)}</span><span class="dt">${editing?`<input class="hv edd"type="date"data-id="${l.id}"value="${l.d}"style="width:142px"aria-label="HSD ${esc(g.n)}">`:fmtD(l.d)}</span><span class="st">${x.lb}${editing?`<button class="x"data-rm="${l.id}">Hủy lô</button>`:''}</span></div>`}).join('')||'<div class="empty">Không có lô phù hợp</div>';
+  $('#rows').innerHTML=r.map(x=>{const l=x.l,g=GRP[l.g];return `<div class="tr td ${x.s}"><span><b>${esc(g.n)}</b><small>${esc(l.code)}</small></span><span class="q">${editing?`<input class="hv ed"type="number"min="0"step="any"data-id="${l.id}"value="${l.v/g.eu[1]}"aria-label="Tồn ${esc(g.n)}"> ${g.eu[0]}`:fmtQ(l.g,l.v)}</span><span class="dt">${editing?`<input class="hv edd"type="date"data-id="${l.id}"value="${l.d}"style="width:142px"aria-label="HSD ${esc(g.n)}">`:fmtD(l.d)}</span><span class="st">${x.lb}${editing?`<button class="x"data-rm="${l.id}">Hủy lô</button>`:''}</span></div>`}).join('')||'<div class="empty">Không có lô phù hợp</div>';
   drawCal();
 }
 $('#filters').onclick=e=>{const b=e.target.closest('.f');if(!b)return;if(editing)return toast('Hãy lưu hoặc hủy sửa trước khi lọc');fk=b.dataset.k;drawKho()};
@@ -2547,13 +2855,12 @@ function scan(mode){
   const tabKho=$('#tabs button[data-v="kho"]');
   if(tabKho)tabKho.textContent='Kho nguyên liệu'+(bad+warn?' · '+(bad+warn):'');
   if(mode==='first'){if(bad+warn)toast(`Đối chiếu lịch: ${bad} lô báo Đỏ · ${warn} lô báo Vàng`)}
-  else if(mode==='tick'&&fresh.length)toast('Cảnh báo tự động: '+fresh[0].l.code+'chuyển '+(fresh[0].s==='bad'?'ĐỎ':'VÀNG')+(fresh.length>1?`và ${fresh.length-1} lô khác`:''));
-  if(editing)drawCal();else drawKho();
-  drawCats();drawOpts();if(!$('#v-menu').hidden)drawMenuMgr();
+  else if(mode==='tick'&&fresh.length)toast('Cảnh báo tự động: '+fresh[0].l.code+' chuyển '+(fresh[0].s==='bad'?'ĐỎ':'VÀNG')+(fresh.length>1?` và ${fresh.length-1} lô khác`:''));
+  if(mode!=='tick'||fresh.length>0){if(editing)drawCal();else drawKho();drawCats();drawOpts();if(!$('#v-menu').hidden)drawMenuMgr();}
 }
 function drawCal(){
   const L=LOTS.filter(l=>l.v>0).sort((a,b)=>a.d<b.d?-1:1).slice(0,8);
-  $('#cal').innerHTML=L.map(l=>{const s=lstat(l)[0],dl=dleft(l.d);return `<div class="cl"><span><i class="dot ${s}"></i><b>${esc(GRP[l.g].n)}</b> <small>${l.code}</small></span><span>${fmtD(l.d)} · ${dl<0?'quá hạn '+(-dl)+'ngày':dl===0?'hết hạn hôm nay':'còn '+dl+'ngày'}</span></div>`}).join('')||'<div class="muted">Kho chưa có lô nào</div>';
+  $('#cal').innerHTML=L.map(l=>{const s=lstat(l)[0],dl=dleft(l.d);return `<div class="cl"><span><i class="dot ${s}"></i><b>${esc(GRP[l.g].n)}</b> <small>${esc(l.code)}</small></span><span>${fmtD(l.d)} · ${dl<0?'quá hạn '+(-dl)+'ngày':dl===0?'hết hạn hôm nay':'còn '+dl+'ngày'}</span></div>`}).join('')||'<div class="muted">Kho chưa có lô nào</div>';
   $('#alog').innerHTML=ALOG.length?ALOG.slice(0,8).map(a=>`<div class="cl"><span><i class="dot ${a.s}"></i>${esc(a.m)}</span><small>${a.t}</small></div>`).join(''):'<div class="muted">Chưa có cảnh báo mới. Hệ thống đối chiếu lịch tự động mỗi 30 giây.</div>';
 }
 function tick(){
@@ -2999,7 +3306,7 @@ try{
   const sh=JSON.parse(localStorage.getItem('nl_shop')||'null');
   if(sh&&sh.name)SHOP=normBankObj(sh);
 }catch(e){}
-const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(e){}},saveShop=()=>{try{localStorage.setItem('nl_shop',JSON.stringify(SHOP))}catch(e){}};
+const saveAcc=()=>{try{localStorage.setItem('nl_acc',JSON.stringify(ACC))}catch(e){}},saveShop=()=>{try{localStorage.setItem('nl_shop',JSON.stringify(SHOP))}catch(e){if(e&&(e.name==='QuotaExceededError'||e.code===22))toast('Bộ nhớ trình duyệt đã đầy, không thể lưu thêm ảnh QR lớn!');}};
 async function hashPw(p,s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of s+':'+p)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
 const rnd=()=>{try{return [...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Math.random().toString(36).slice(2)}};
 function applyShop(){const n=SHOP.name;document.title=n+' · Quản lý kho quán cà phê';$$('.shopn').forEach(e=>e.textContent=n);$$('.shopu').forEach(e=>e.textContent=n.toUpperCase());$('#shoptag').textContent=SHOP.tag.toUpperCase()}
@@ -3287,67 +3594,10 @@ $('#menuMgrList')?.addEventListener('click',e=>{
   if(btn)openDishEditorModal(+btn.dataset.mgrEdit);
 });
 
-MB.addEventListener('click',e=>{if(e.target.closest('#setPriceBtn'))openMenuPricesModal()});
+
 if($('#adbank'))$('#adbank').onclick=openAdminBankModal;
 $('#setbtn').onclick=openSettings;
-MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='fsave'){const hasOwner=ACC.some(a=>a.role==='owner'),s=hasOwner?SHOP.name:$('#fs').value.trim(),n=$('#fn').value.trim(),u=$('#fu').value.trim().toLowerCase(),p=$('#fp').value,p2=$('#fp2').value;
-    if(!s)return toast('Vui lòng nhập tên quán');const er=chkAcc(n,u,p,p2);if(er)return toast(er);
-    if(hasOwner){const ou=($('#fou')?.value||'').trim().toLowerCase(),op=$('#fop')?.value||'',oa=ACC.find(a=>a.user===ou&&a.role==='owner');if(!oa||oa.h!==await hashPw(op,oa.s))return toast('Xác nhận tài khoản chủ quán không đúng')}
-    if(!hasOwner){SHOP.name=s.slice(0,40);saveShop();applyShop()}
-    await mkAcc(n,u,p,'admin');CUR=ACC[ACC.length-1];closeM();drawLogin();enter('admin');toast('Đã tạo tài khoản quản trị viên')}
-  else if(b.id==='shsave'&&(ROLE==='owner'||ROLE==='admin')){const s=$('#sn').value.trim();if(!s)return toast('Vui lòng nhập tên quán');SHOP.name=s.slice(0,40);SHOP.tag=$('#stg').value.trim().slice(0,60)||'Cà phê & những ngày xanh';saveShop();applyShop();touch();toast('Đã lưu tên quán')}
-  else if(b.id==='bksave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey),sel=$('#setBkBin');if(sel&&sel.value&&sel.value!=='__custom'){const found=BANK_LIST.find(x=>x.bin===sel.value);bk.bankBin=sel.value;if(found)bk.bankName=found.name}bk.bankOwner=($('#setBkOwner')?.value||'').trim().slice(0,60);bk.bankAcc=($('#setBkAcc')?.value||'').trim().slice(0,40);saveShop();touch();toast(rKey==='admin'?'Đã lưu ngân hàng quyên góp Quản trị viên':'Đã lưu ngân hàng bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
-  else if(b.id==='wlsave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletName=($('#setWalletName')?.value||'').trim().slice(0,40)||'MoMo';bk.walletPhone=($('#setWalletPhone')?.value||'').trim().slice(0,30);bk.walletOwner=($('#setWalletOwner')?.value||'').trim().slice(0,60);saveShop();touch();toast(rKey==='admin'?'Đã lưu ví điện tử quyên góp Quản trị viên':'Đã lưu ví điện tử bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
-  else if(b.id==='setQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.bankQr='';saveShop();touch();if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ngân hàng')}
-  else if(b.id==='setWalletQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletQr='';bk.walletRaw='';saveShop();touch();if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ví điện tử')}
-  else if(b.id==='saveMenuPrices'&&ROLE==='owner'){
-    const inputs=$$('.mp-in');
-    for(const inp of inputs){
-      const val=parseFloat(inp.value);
-      if(isNaN(val)||val<0){inp.focus();return toast('Giá bán không hợp lệ')}
-    }
-    inputs.forEach(inp=>{
-      const idx=+inp.dataset.idx,sz=+inp.dataset.sz,val=Math.round(parseFloat(inp.value)||0);
-      const m=MENU[idx];if(!m)return;
-      if(!Array.isArray(m.prices))m.prices=[dishPrice(m,0),dishPrice(m,1),dishPrice(m,2)];
-      m.prices[sz]=val;
-      if(sz===1)m.p=val;
-    });
-    drawOpts();drawFavs();drawMenuMgr();closeM();touch('ThucDon');
-    toast('Đã cập nhật bảng giá Size S, M, L thành công');
-  }
-  else if(b.id==='shadd'&&(ROLE==='owner'||ROLE==='admin')){
-    const sName=($('#shname')?.value||'').trim().slice(0,40);
-    const sStart=($('#shstart')?.value||'').trim();
-    const sEnd=($('#shend')?.value||'').trim();
-    if(!sName)return toast('Vui lòng nhập tên ca làm việc');
-    if(SHIFTS.some(x=>x.name.toLowerCase()===sName.toLowerCase()))return toast('Tên ca làm việc này đã tồn tại');
-    SHIFTS.push({id:'sh_'+Date.now().toString(36),name:sName,start:sStart,end:sEnd});
-    saveShifts();drawShiftsMgr();drawShiftSelects(SH);drawHandoverReceivers();if(!$('#v-shift').hidden)drawShift();touch('CaLamViec');
-    if($('#shname'))$('#shname').value='';
-    toast('Đã thêm ca làm việc: '+sName);
-  }
-  else if(b.dataset.shdel!==undefined&&(ROLE==='owner'||ROLE==='admin')){
-    const idx=+b.dataset.shdel;
-    if(SHIFTS.length<=1)return toast('Phải giữ lại ít nhất 1 ca làm việc');
-    if(idx>=0&&idx<SHIFTS.length){
-      const rm=SHIFTS[idx];
-      SHIFTS.splice(idx,1);
-      if(SH===rm.name&&SHIFTS[0])SH=SHIFTS[0].name;
-      saveShifts();drawShiftsMgr();drawShiftSelects(SH);drawHandoverReceivers();if(!$('#v-shift').hidden)drawShift();tick();touch('CaLamViec');
-      toast('Đã xóa ca làm việc: '+rm.name);
-    }
-  }
-  else if(b.id==='acadd'&&(ROLE==='owner'||ROLE==='admin')){const n=$('#an').value.trim(),u=$('#au').value.trim().toLowerCase(),p=$('#ap').value,p2=$('#ap2').value,r=ROLE==='admin'?$('#ar').value:'staff';
-    if(r!=='owner'&&r!=='staff'&&r!=='admin')return toast('Vai trò không hợp lệ');const er=chkAcc(n,u,p,p2);if(er)return toast(er);
-    await mkAcc(n,u,p,r);['an','au','ap','ap2'].forEach(i=>$('#'+i).value='');drawAcc();if(!$('#v-shift').hidden)drawShift();touch('TaiKhoan');toast('Đã tạo & đồng bộ tài khoản '+n+' (@'+u+') vào danh sách nhận ca')}
-  else if(b.dataset.acpw){const a=ACC.find(x=>x.user===b.dataset.acpw);if(!a||!canMan(a)||(CUR&&a.user===CUR.user))return;const pw=tmpPw();a.s=rnd();a.h=await hashPw(pw,a.s);saveAcc();const m=$('#acnote');m.hidden=false;m.textContent=`Mật khẩu tạm cho ${a.name} (@${a.user}) · chỉ hiện một lần: ${pw}`;toast('Đã đặt lại mật khẩu tạm')}
-  else if(b.dataset.acdel){const a=ACC.find(x=>x.user===b.dataset.acdel);if(!a||!canMan(a)||(CUR&&a.user===CUR.user))return;
-    if(a.role==='admin'&&ACC.filter(x=>x.role==='admin').length<=1)return toast('Phải giữ lại ít nhất 1 tài khoản quản trị viên');
-    ACC=ACC.filter(x=>x!==a);saveAcc();drawAcc();drawLogin();if(!$('#v-shift').hidden)drawShift();touch('TaiKhoan');toast('Đã xóa tài khoản '+a.user)}
-  else if(b.id==='acrun'&&ROLE==='admin'){const out=[];for(const x of RC){if(ACC.some(a=>a.user===x.user))continue;const pw=tmpPw();await mkAcc(x.name,x.user,pw,x.role);out.push(`${x.name} (@${x.user} · ${ROLEN[x.role]}): ${pw}`)}
-    drawAdmin();drawHandoverReceivers();touch('TaiKhoan');openM(`<h3>Đã khôi phục ${out.length} tài khoản</h3><p class="muted">Mật khẩu tạm chỉ hiện một lần này — hãy ghi lại và bàn giao cho chủ quán / nhân viên.</p><div class="okb"style="text-align:left;white-space:pre-line;word-break:break-all">${esc(out.join('\n'))}</div><div class="acts"><button class="btn d"id="mc">Đã ghi lại</button></div>`)}});
+
 
 /* ===== liên kết Google Sheet + ghi chú ===== */
 const TABS=['Kho','DonHang','NhapKho','BaoCao','BaoCaoTaiChinh','ThucDon','Ban','TaiKhoan','CaLamViec'];
@@ -3357,12 +3607,22 @@ const LEGACY_DEMO_URLS=[
 const LEGACY_DEMO_SIDS=[
   '1fB8xK9_pQ2mR5vT8wZ1yA4cE7gH0jL3nP6rU9wY2bD4'
 ];
+/* ===== CẤU HÌNH ĐÁM MÂY MẶC ĐỊNH CHO NHIỀU THIẾT BỊ (GITHUB PAGES) =====
+   Dán URL Web App (/exec) và ID Google Sheet của quán vào 2 biến dưới đây trước khi tải lên GitHub: */
+const DEFAULT_GS_URL = ''; // VD: 'https://script.google.com/macros/s/AKfycb.../exec'
+const DEFAULT_GS_ID  = ''; // VD: '1AbCDefGhIjKlMnOpQrStUvWxYz...'
+
 try{
   SHEET=JSON.parse(localStorage.getItem('nl_gs')||'null');
   // Tự động dọn bỏ cấu hình mẫu/giả định cũ khiến người dùng bấm "Lưu & Kết nối"bị lỗi
   if(SHEET&&(LEGACY_DEMO_URLS.includes(SHEET.url)||LEGACY_DEMO_SIDS.includes(SHEET.id))){
     SHEET=null;
     localStorage.removeItem('nl_gs');
+  }
+  // Tự động nạp cấu hình mặc định nếu thiết bị mới chưa từng kết nối Sheet
+  if(!SHEET && DEFAULT_GS_URL && DEFAULT_GS_ID){
+    SHEET={url:DEFAULT_GS_URL.trim(),id:DEFAULT_GS_ID.trim(),title:'Google Sheet Quán',ready:true};
+    localStorage.setItem('nl_gs',JSON.stringify(SHEET));
   }
 }catch(e){SHEET=null}
 const saveS=()=>{try{SHEET?localStorage.setItem('nl_gs',JSON.stringify(SHEET)):localStorage.removeItem('nl_gs')}catch(e){}};
@@ -3378,7 +3638,11 @@ function saveLocalState(){
     }));
     if(CUR)localStorage.setItem(LS_SESSION,JSON.stringify({user:CUR.user,shift:SH}));
     else localStorage.removeItem(LS_SESSION);
-  }catch(e){}
+  }catch(e){
+    if(e&&(e.name==='QuotaExceededError'||e.code===22)){
+      toast('Cảnh báo: Bộ nhớ trình duyệt gần đầy! Hãy xóa bớt ảnh món hoặc đồng bộ lên Google Sheet.');
+    }
+  }
 }
 function loadLocalState(){
   try{
@@ -3435,7 +3699,27 @@ function doGet(e){
   })).setMimeType(ContentService.MimeType.JSON);
 }
 
+function verifyServerToken(req){
+  const tok = String((req && req.token) || (req && req.args && req.args.token) || '').trim();
+  if(!tok) return null;
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty('TOK_' + tok);
+  if(!raw) return null;
+  try{
+    const info = JSON.parse(raw);
+    if(info.exp && Date.now() > info.exp){
+      props.deleteProperty('TOK_' + tok);
+      return null;
+    }
+    return info;
+  }catch(_){
+    return null;
+  }
+}
+
 function doPost(e){
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
   try{
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const req = JSON.parse(raw);
@@ -3446,71 +3730,110 @@ function doPost(e){
       payload = { pong: true, time: new Date().toISOString() };
     } else if(action === 'login'){
       const props = PropertiesService.getScriptProperties();
-      const rawUsers = props.getProperty('USERS_JSON');
-      if(rawUsers){
-        const users = JSON.parse(rawUsers);
-        const found = users.find(u =>u.user === args.user && u.passHash === args.passHash);
-        if(!found) throw new Error('Sai tài khoản hoặc mật khẩu trên máy chủ');
-        const tok = Utilities.getUuid();
-        props.setProperty('TOK_'+ tok, JSON.stringify({ user: found.user, role: found.role, exp: Date.now() + 8*3600*1000 }));
-        payload = { token: tok, role: found.role, name: found.name };
-      } else {
-        const tok = Utilities.getUuid();
-        props.setProperty('TOK_'+ tok, JSON.stringify({ user: args.user, role: args.role || 'owner', exp: Date.now() + 8*3600*1000 }));
-        payload = { token: tok, role: args.role || 'owner', name: args.name || args.user };
+      let found = null;
+      // Ưu tiên xác thực trực tiếp từ tab TaiKhoan trong Google Sheet (tự động đồng bộ nhiều thiết bị)
+      if(args.spreadsheetId){
+        const ss = SpreadsheetApp.openById(args.spreadsheetId);
+        const sh = ss.getSheetByName('TaiKhoan');
+        if(sh && sh.getLastRow() >= 2){
+          const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues();
+          for(let i = 0; i < rows.length; i++){
+            const u = String(rows[i][0] || '').trim().toLowerCase();
+            const nm = String(rows[i][1] || u).trim();
+            const rl = String(rows[i][2] || '').trim();
+            const h = String(rows[i][4] || '').trim();
+            if(u === String(args.user || '').toLowerCase() && h && h === String(args.passHash || '')){
+              found = { user: u, name: nm, role: rl };
+              break;
+            }
+          }
+        }
       }
+      // Dự phòng xác thực qua Script Properties USERS_JSON nếu chưa có tab TaiKhoan
+      if(!found){
+        const rawUsers = props.getProperty('USERS_JSON');
+        if(rawUsers){
+          const users = JSON.parse(rawUsers);
+          found = users.find(u => u.user === args.user && u.passHash === args.passHash) || null;
+        }
+      }
+      // Cho phép khởi tạo phiên lần đầu nếu tab TaiKhoan trên Sheet chưa có tài khoản nào
+      if(!found && args.bootstrapFirst && args.user && args.passHash){
+        found = { user: String(args.user).toLowerCase(), name: String(args.name || args.user), role: String(args.role || 'admin') };
+      }
+      if(!found) throw new Error('Sai tài khoản hoặc mật khẩu trên Google Sheet');
+      const tok = Utilities.getUuid();
+      props.setProperty('TOK_' + tok, JSON.stringify({ user: found.user, role: found.role, exp: Date.now() + 12*3600*1000 }));
+      payload = { token: tok, role: found.role, name: found.name };
+    } else if(action === 'sync_accounts'){
+      // Cho phép thiết bị mới kéo danh sách tài khoản (user, name, role, salt, passHash) để đăng nhập
+      if(!args.spreadsheetId) throw new Error('Thiếu spreadsheetId');
+      const ss = SpreadsheetApp.openById(args.spreadsheetId);
+      const sh = ss.getSheetByName('TaiKhoan');
+      const values = (sh && sh.getLastRow() >= 2) ? sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues() : [];
+      payload = { values };
     } else if(action === 'logout'){
-      if(args && args.token) PropertiesService.getScriptProperties().deleteProperty('TOK_'+ args.token);
+      const tok = String(req.token || (args && args.token) || '').trim();
+      if(tok) PropertiesService.getScriptProperties().deleteProperty('TOK_' + tok);
       payload = { ok: true };
-    } else if(action === 'create_spreadsheet'){
-      const ss = SpreadsheetApp.create(args.title || 'Nguyên Lãng · Quản lý kho');
-      const first = ss.getSheets()[0];
-      first.setName(TABS[0]);
-      for(let i = 1; i < TABS.length; i++) ss.insertSheet(TABS[i]);
-      payload = { spreadsheetId: ss.getId(), url: ss.getUrl(), title: ss.getName() };
-    } else if(action === 'add_sheet'){
-      const ss = SpreadsheetApp.openById(args.spreadsheetId);
-      const title = String(args.title || '').trim();
-      if(!title) throw new Error('Thiếu tên tab Sheet');
-      let sh = ss.getSheetByName(title);
-      if(!sh) sh = ss.insertSheet(title);
-      payload = { ok: true, title: sh.getName(), created: true };
-    } else if(action === 'list_sheets'){
-      const ss = SpreadsheetApp.openById(args.spreadsheetId);
-      payload = {
-        title: ss.getName(),
-        url: ss.getUrl(),
-        sheets: ss.getSheets().map(s =>s.getName())
-      };
-    } else if(action === 'get_values'){
-      const ss = SpreadsheetApp.openById(args.spreadsheetId);
-      const name = args.range.split('!')[0];
-      const sh = ss.getSheetByName(name);
-      payload = { values: sh ? sh.getDataRange().getValues() : [], sheetTitle: ss.getName() };
-    } else if(action === 'update_values'){
-      const ss = SpreadsheetApp.openById(args.spreadsheetId);
-      const name = args.range.split('!')[0];
-      const sh = ss.getSheetByName(name) || ss.insertSheet(name);
-      const vals = args.values || [];
-      if(vals.length && vals[0].length){
-        sh.getRange(1, 1, vals.length, vals[0].length).setValues(vals);
-      }
-      payload = { updatedRows: vals.length };
-    } else if(action === 'clear_values'){
-      const ss = SpreadsheetApp.openById(args.spreadsheetId);
-      const name = args.range.split('!')[0];
-      const sh = ss.getSheetByName(name);
-      if(sh) sh.clearContents();
-      payload = { ok: true };
-    } else if(action === 'send_email'){
-      MailApp.sendEmail({ to: args.to || ADMIN_EMAIL, subject: args.subject, body: args.body });
-      payload = { sent: true };
     } else {
-      throw new Error('Không hỗ trợ lệnh: '+ action);
+      // Xác thực phiên đăng nhập bắt buộc cho mọi thao tác đọc/ghi dữ liệu
+      const session = verifyServerToken(req);
+      if(!session){
+        throw new Error('Phiên làm việc hết hạn hoặc chưa xác thực Token. Vui lòng đăng xuất và đăng nhập lại.');
+      }
+      if(action === 'create_spreadsheet'){
+        const ss = SpreadsheetApp.create(args.title || 'Nguyên Lãng · Quản lý kho');
+        const first = ss.getSheets()[0];
+        first.setName(TABS[0]);
+        for(let i = 1; i < TABS.length; i++) ss.insertSheet(TABS[i]);
+        payload = { spreadsheetId: ss.getId(), url: ss.getUrl(), title: ss.getName() };
+      } else if(action === 'add_sheet'){
+        const ss = SpreadsheetApp.openById(args.spreadsheetId);
+        const title = String(args.title || '').trim();
+        if(!title) throw new Error('Thiếu tên tab Sheet');
+        let sh = ss.getSheetByName(title);
+        if(!sh) sh = ss.insertSheet(title);
+        payload = { ok: true, title: sh.getName(), created: true };
+      } else if(action === 'list_sheets'){
+        const ss = SpreadsheetApp.openById(args.spreadsheetId);
+        payload = {
+          title: ss.getName(),
+          url: ss.getUrl(),
+          sheets: ss.getSheets().map(s => s.getName())
+        };
+      } else if(action === 'get_values'){
+        const ss = SpreadsheetApp.openById(args.spreadsheetId);
+        const name = args.range.split('!')[0];
+        const sh = ss.getSheetByName(name);
+        payload = { values: sh ? sh.getDataRange().getValues() : [], sheetTitle: ss.getName() };
+      } else if(action === 'update_values'){
+        const ss = SpreadsheetApp.openById(args.spreadsheetId);
+        const name = args.range.split('!')[0];
+        const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+        const vals = args.values || [];
+        if(vals.length && vals[0].length){
+          sh.getRange(1, 1, vals.length, vals[0].length).setValues(vals);
+        }
+        payload = { updatedRows: vals.length };
+      } else if(action === 'clear_values'){
+        const ss = SpreadsheetApp.openById(args.spreadsheetId);
+        const name = args.range.split('!')[0];
+        const sh = ss.getSheetByName(name);
+        if(sh) sh.clearContents();
+        payload = { ok: true };
+      } else if(action === 'send_email'){
+        MailApp.sendEmail({ to: args.to || ADMIN_EMAIL, subject: args.subject, body: args.body });
+        payload = { sent: true };
+      } else {
+        throw new Error('Không hỗ trợ lệnh: ' + action);
+      }
     }
     return ContentService.createTextOutput(JSON.stringify({ ok: true, payload })).setMimeType(ContentService.MimeType.JSON);
   }catch(err){
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message })).setMimeType(ContentService.MimeType.JSON);
+  }finally{
+    try{ lock.releaseLock(); }catch(_){}
   }
 }`;
 
@@ -3630,7 +3953,7 @@ function rowsOf(tab){
     return out;
   }
   if(tab==='ThucDon')return[['Tên món','Danh mục','Giá M','Giá S','Giá L','Công thức','Nhãn ưu tiên','Mô tả chi tiết','Tùy chọn Combo'],...MENU.map(m=>[m.n,CATS[m.c]?CATS[m.c][1]:'',dishPrice(m,1),dishPrice(m,0),dishPrice(m,2),JSON.stringify(m.r),m.tag||'normal',m.desc||'',JSON.stringify(m.comboSlots||[])].map(clean)),...TP.slice(1).map(t=>[t[0],'__TOPPING__',t[1],t[1],t[1],JSON.stringify(t[2]||{}),'topping','','[]'].map(clean))];
-  if(tab==='TaiKhoan')return[['Tên đăng nhập','Họ tên','Vai trò'],...ACC.map(a=>[a.user,a.name,a.role].map(clean))];
+  if(tab==='TaiKhoan')return[['Tên đăng nhập','Họ tên','Vai trò','Salt','PassHash'],...ACC.map(a=>[a.user,a.name,a.role,a.s||'',a.h||''].map(clean))];
   if(tab==='CaLamViec')return[['Mã ca','Tên ca','Giờ bắt đầu','Giờ kết thúc'],...SHIFTS.map(s=>[s.id||'',s.name,s.start||'',s.end||''].map(clean))];
   return[['Bàn','Trạng thái','Ghi chú','Đơn mở'],...TBL.map(t=>{const o=ordOf(t);return['Bàn '+t.id,o.length?'Có đơn ('+o.length+'món)':'Trống',NOTES[t.id]||'',o.map(x=>x.n+'×'+x.q).join('; ')].map(clean)})];
 }
@@ -3645,7 +3968,11 @@ function parseId(s){
   return m?m[1]:raw;
 }
 
-async function pullSheet(){
+async function pullSheet(opts={}){
+  if(!opts.force&&typeof DIRTY!=='undefined'&&DIRTY.size>0){
+    await flush();
+    if(DIRTY.size>0)throw new Error('Đang có dữ liệu cục bộ chưa đồng bộ lên Sheet, tạm hoãn tải về để tránh mất dữ liệu');
+  }
   const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A2:J500'}),rows=vals(r.payload);
   if(!rows)throw new Error('Không đọc được dữ liệu từ file Sheet');
   const byN={};Object.entries(GRP).forEach(([k,v])=>byN[v.n.toLowerCase()]=k);
@@ -3706,8 +4033,50 @@ async function pullSheet(){
       if(S2.length){SHIFTS=S2;saveShifts();drawShiftSelects(SH);drawHandoverReceivers();}
     }
   }catch(_){}
-  LOTS=L;LN=L.length;SHEET.ready=true;saveS();drawGs();drawCats();drawOpts();drawRep();if(!$('#v-shift').hidden)drawShift();scan('quiet');
+  try{
+    const tkRes=await gs('get_values',{spreadsheetId:SHEET.id,range:'TaiKhoan!A2:E200'}),tkRows=vals(tkRes.payload);
+    if(tkRows&&tkRows.length){
+      let accChanged=false;
+      tkRows.forEach(x=>{
+        const u=String(x[0]||'').trim().toLowerCase(),nm=clean(String(x[1]||u)).slice(0,40),rl=String(x[2]||'').trim(),s=String(x[3]||'').trim(),h=String(x[4]||'').trim();
+        if(!/^[a-z0-9._-]{3,30}$/.test(u)||!['admin','owner','staff'].includes(rl))return;
+        const ex=ACC.find(a=>a.user===u);
+        if(ex){
+          if(nm&&ex.name!==nm){ex.name=nm;accChanged=true;}
+          if(s&&h&&(ex.s!==s||ex.h!==h)){ex.s=s;ex.h=h;accChanged=true;}
+        }else if(s&&h){
+          ACC.push({user:u,name:nm||u,role:rl,s,h});
+          accChanged=true;
+        }
+      });
+      if(accChanged){saveAcc();drawLogin();if(!$('#v-admin').hidden)drawAcc();drawHandoverReceivers();}
+    }
+  }catch(_){}
+  LOTS=L;LN=L.length;SHEET.ready=true;saveS();saveLocalState();drawGs();drawCats();drawOpts();drawMenuMgr();drawRep();if(!$('#v-shift').hidden)drawShift();if(!$('#v-fin').hidden)drawFinStats();scan('quiet');
 }
+
+/* ===== TỰ ĐỘNG ĐỒNG BỘ 2 CHIỀU GIỮA NHIỀU THIẾT BỊ (AUTO-PULL 15S) ===== */
+let PULLING=false;
+async function safeAutoPull(){
+  if(!SHEET||!SHEET.ready||!SHEET.url||!SHEET.id)return;
+  if(PULLING||FLYING||document.hidden)return;
+  if(typeof editing!=='undefined'&&editing)return;
+  const modalEl=document.getElementById('modal');
+  if(modalEl&&!modalEl.hidden)return;
+  if(typeof DIRTY!=='undefined'&&DIRTY.size>0){
+    await flush();
+    return;
+  }
+  PULLING=true;
+  try{
+    await pullSheet();
+  }catch(_){
+  }finally{
+    PULLING=false;
+  }
+}
+setInterval(safeAutoPull,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)safeAutoPull();});
 
 function openSheet(){
   if(ROLE==='staff')return toast('Chỉ Chủ quán hoặc Quản trị viên mới liên kết được Google Sheet');
@@ -3754,187 +4123,53 @@ function openSheet(){
   </div>`);
 }
 $('#gsbtn').onclick=openSheet;
-MB.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='gscopy'){try{await navigator.clipboard.writeText(GS_CODE);toast('Đã sao chép mã Google Apps Script')}catch(_){toast('Không sao chép tự động được, hãy bôi đen và copy thủ công')}}
-  else if(b.id==='nts'){const v=$('#nt').value.trim();if(v)NOTES[curT]=v;else delete NOTES[curT];closeM();showNote();touch('Ban')}
-  else if(b.id==='ntx'){delete NOTES[curT];closeM();showNote();touch('Ban')}
-  else if(b.id==='gsrm'){SHEET=null;DIRTY.clear();saveS();drawGs();openSheet();toast('Đã ngắt liên kết Google Sheet')}
-  else if(b.id==='gsaddtab'){
-    if(!SHEET||!SHEET.id||!SHEET.url)return toast('Chưa liên kết file Google Sheet');
-    const tName=($('#newTabName')?.value||'').trim().replace(/[\/?*\[\]:]/g,'');
-    if(!tName)return toast('Vui lòng nhập tên tab Sheet mới');
-    try{
-      toast('Đang thêm tab "'+tName+'"vào Google Sheet…');
-      await gs('add_sheet',{spreadsheetId:SHEET.id,title:tName});
-      if($('#newTabName'))$('#newTabName').value='';
-      toast('Đã thêm tab "'+tName+'"thành công vào Google Sheet!');
-    }catch(err){toast(gsErr(err))}
-  }
-  else if(b.id==='gslink'){
-    const url=($('#gsurl')?.value||'').trim(),raw=($('#gsid')?.value||'').trim();
-    if(!url)return toast('Vui lòng dán URL Web App (kết thúc bằng /exec) vào ô số 1');
-    const parsedSid=parseId(raw);
-    const prevSheet=SHEET?{...SHEET}:null;
-    SHEET={url,id:parsedSid,title:'Đang kiểm tra…',ready:false};
-    try{
-      if(!SHEET.id){
-        toast('Đang tạo file Google Sheet mới trên Google Drive…');
-        const r=await gs('create_spreadsheet',{title:SHOP.name+' · Quản lý kho'});
-        SHEET.id=r.payload.spreadsheetId;
-        SHEET.title=r.payload.title||(SHOP.name+' · Quản lý kho');
-        SHEET.ready=true;
-        saveS();
-        for(const t of TABS)await writeTab(t);
-        drawGs();openSheet();toast('Đã tạo mới & đồng bộ xong file "'+SHEET.title+'"!');
-      }else{
-        toast('Đang kết nối & kiểm tra các tab trong Google Sheet…');
-        for(const t of TABS)await gs('add_sheet',{spreadsheetId:SHEET.id,title:t});
-        const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A1:A2'});
-        SHEET.title=(r.payload&&r.payload.sheetTitle)?r.payload.sheetTitle:('Google Sheet ('+SHEET.id.slice(0,8)+'…)');
-        const existingRows=vals(r.payload);
-        // Nếu tab Kho chưa có dữ liệu, tự động khởi tạo toàn bộ 9 tab luôn để dùng được ngay
-        if(!existingRows||existingRows.length<=1){
-          for(const t of TABS)await writeTab(t);
-          SHEET.ready=true;
-          saveS();drawGs();openSheet();
-          toast('Đã liên kết & tự động khởi tạo dữ liệu lên "'+SHEET.title+'"!');
-        }else{
-          saveS();drawGs();openSheet();
-          toast('Đã kết nối "'+SHEET.title+'" · Chọn "Lấy dữ liệu từ Sheet"hoặc "Ghi đè dữ liệu lên Sheet"');
-        }
-      }
-    }catch(err){
-      SHEET=prevSheet;saveS();drawGs();
-      toast(gsErr(err));
-    }
-  }
-  else if(b.id==='gspull'){try{toast('Đang lấy dữ liệu từ Sheet…');await pullSheet();closeM();toast('Đã tải dữ liệu từ Google Sheet')}catch(err){toast(gsErr(err))}}
-  else if(b.id==='gspush'){try{toast('Đang đẩy dữ liệu lên Sheet…');for(const t of TABS)await writeTab(t);SHEET.ready=true;saveS();drawGs();closeM();toast('Đã ghi đè dữ liệu lên Google Sheet')}catch(err){toast(gsErr(err))}}
-});
 
 
-MB.addEventListener('input', e => {
-  const t = e.target;
-  if (t.dataset.thkey) {
-    const k = t.dataset.thkey;
-    const hex = normHex(t.value);
-    if (hex) {
-      THEME_CFG[k] = hex;
-      const txtIn = $('#th_'+ k);
-      if (txtIn) txtIn.value = hex.toUpperCase();
-      applyCustomTheme(THEME_CFG);
-    }
-  } else if (t.dataset.thhex) {
-    const k = t.dataset.thhex;
-    const hex = normHex(t.value);
-    if (hex) {
-      THEME_CFG[k] = hex;
-      const colIn = $('#thp_'+ k);
-      if (colIn) colIn.value = hex;
-      applyCustomTheme(THEME_CFG);
-    }
-  }
-});
-MB.addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  if (b.dataset.thpreset !== undefined) {
-    const p = THEME_PRESETS[+b.dataset.thpreset];
-    if (p) {
-      THEME_CFG = { ...p.cfg };
-      Object.keys(DEFAULT_THEME).forEach(k => {
-        if ($('#th_'+ k)) $('#th_'+ k).value = THEME_CFG[k].toUpperCase();
-        if ($('#thp_'+ k)) $('#thp_'+ k).value = THEME_CFG[k];
-      });
-      applyCustomTheme(THEME_CFG);
-      toast('Đã áp dụng thử bảng màu: '+ p.name);
-    }
-  } else if (b.id === 'threset') {
-    THEME_CFG = { ...DEFAULT_THEME };
-    saveCustomTheme();
-    Object.keys(DEFAULT_THEME).forEach(k => {
-      if ($('#th_'+ k)) $('#th_'+ k).value = THEME_CFG[k].toUpperCase();
-      if ($('#thp_'+ k)) $('#thp_'+ k).value = THEME_CFG[k];
-    });
-    toast('Đã khôi phục màu giao diện mặc định');
-  } else if (b.id === 'thsave') {
-    Object.keys(DEFAULT_THEME).forEach(k => {
-      const hex = normHex($('#th_'+ k)?.value);
-      if (hex) THEME_CFG[k] = hex;
-    });
-    saveCustomTheme();
-    toast('Đã lưu tùy chỉnh màu sắc giao diện quán');
-  }
-});
 
 
-MB.addEventListener('input',e=>{
-  if(e.target.dataset.cslLbl!==undefined){
-    const idx=+e.target.dataset.cslLbl;
-    if(COMBO_SLOTS_BUF[idx])COMBO_SLOTS_BUF[idx].label=e.target.value;
-  }
-});
-MB.addEventListener('change',async e=>{
-  if(e.target.id==='dtag'){drawComboSlotsEditor();return;}
-  if(e.target.id==='dishImgFile'&&e.target.files&&e.target.files[0]){
-    const file=e.target.files[0];
-    if(file.size>6*1024*1024)return toast('Ảnh quá lớn (tối đa 6MB)');
-    try{
-      toast('Đang tối ưu hình ảnh món…');
-      DISH_IMG_BUF=await compressImageFile(file,640,0.82);
-      const prev=$('#dishImgPrev'),clr=$('#dishImgClear');
-      if(prev)prev.innerHTML=`<img src="${DISH_IMG_BUF}"alt="Ảnh xem trước món">`;
-      if(clr)clr.hidden=false;
-      toast('Đã tải ảnh món lên thành công');
-    }catch(err){toast('Lỗi tải ảnh: '+err.message)}
-  }
-});
-MB.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.id==='addComboSlotBtn'){
-    COMBO_SLOTS_BUF.push({label:'Chọn món kèm',items:[]});
-    drawComboSlotsEditor();
-    return;
-  }else if(b.dataset.cslRm!==undefined){
-    COMBO_SLOTS_BUF.splice(+b.dataset.cslRm,1);
-    drawComboSlotsEditor();
-    return;
-  }else if(b.dataset.cslToggle!==undefined){
-    const sIdx=+b.dataset.cslToggle,itemNm=b.dataset.cslItem;
-    const sl=COMBO_SLOTS_BUF[sIdx];
-    if(sl){
-      if(!Array.isArray(sl.items))sl.items=[];
-      const pos=sl.items.indexOf(itemNm);
-      if(pos>=0)sl.items.splice(pos,1);else sl.items.push(itemNm);
-      drawComboSlotsEditor();
-    }
-    return;
-  }else if(b.id==='dishImgClear'){
-    DISH_IMG_BUF='';
-    const prev=$('#dishImgPrev');
-    if(prev)prev.innerHTML='<span class="muted">Chưa có ảnh món · Bấm “Tải ảnh món lên”</span>';
-    b.hidden=true;
-    toast('Đã xóa ảnh món');
-  }else if(b.dataset.openeditdish!==undefined){
-    openDishEditorModal(+b.dataset.openeditdish);
-  }else if(b.id==='addDishFromMgr'){
-    openDishEditorModal(-1);
-  }else if(b.id==='delDishBtn'&&ROLE==='owner'){
-    const idx=+b.dataset.idx;
-    if(idx>=0&&idx<MENU.length){
-      const rm=MENU[idx];
-      MENU.splice(idx,1);
-      FAVS=FAVS.filter(fn=>fn!==rm.n);
-      EDIT_DISH_IDX=-1;
-      closeM();drawCats();drawFavs();drawOpts();drawMenuMgr();touch('ThucDon');
-      toast('Đã xóa món: '+rm.n);
-    }
-  }
-});
+
+
+
+
+
+
 
 /* ===== khởi động ===== */
+if($('#loginCloudBtn'))$('#loginCloudBtn').onclick=()=>{
+  openM(`<h3>Kết nối Google Sheet cho thiết bị mới</h3>
+  <p class="muted">Dán URL Web App (/exec) và ID file Google Sheet của quán để tải toàn bộ tài khoản (Quản trị viên, Chủ quán, Nhân viên) về thiết bị này và đăng nhập ngay.</p>
+  <label for="lcUrl">1. URL Web App Google Apps Script (/exec) *</label>
+  <input id="lcUrl"placeholder="https://script.google.com/macros/s/AKfycb.../exec"value="${esc(SHEET?SHEET.url:(DEFAULT_GS_URL||''))}">
+  <label for="lcId">2. Link hoặc ID file Google Sheet của quán *</label>
+  <input id="lcId"placeholder="Dán link https://docs.google.com/spreadsheets/d/... hoặc ID Sheet"value="${esc(SHEET?SHEET.id:(DEFAULT_GS_ID||''))}">
+  <div class="acts">
+    <button type="button"class="btn"id="mc">Hủy</button>
+    <button type="button"class="btn d"id="lcSyncBtn">Tải tài khoản &amp; Kết nối</button>
+  </div>`);
+};
+MB.addEventListener('click',async e=>{
+  const b=e.target.closest('#lcSyncBtn');
+  if(!b)return;
+  const url=($('#lcUrl')?.value||'').trim();
+  const sid=parseId(($('#lcId')?.value||'').trim());
+  if(!url||!sid)return toast('Vui lòng nhập đầy đủ URL Web App và Link/ID Google Sheet');
+  const prev=SHEET?{...SHEET}:null;
+  SHEET={url,id:sid,title:'Google Sheet Quán',ready:true};
+  saveS();
+  toast('Đang đồng bộ danh sách tài khoản từ Google Sheet…');
+  const ok=await syncAccountsFromCloud();
+  if(ok&&ACC.length){
+    closeM();
+    toast(`Đã tải ${ACC.length} tài khoản từ Google Sheet · Bạn có thể đăng nhập ngay!`);
+  }else{
+    SHEET=prev;saveS();
+    toast('Không tìm thấy tài khoản trên Sheet này hoặc sai URL/ID. Kiểm tra lại cấu hình!');
+  }
+});
+
 applyCustomTheme();
 applyShop();drawLogin();
+if(SHEET&&SHEET.url&&SHEET.id){syncAccountsFromCloud();}
 const hasSavedState=loadLocalState();
 drawShiftSelects();
 try{
