@@ -438,6 +438,29 @@ const nowD=()=>new Date(Date.now()+SIM*864e5);
 const todayU=()=>{const t=nowD();return Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())};
 const dleft=d=>Math.round((Date.parse(d)-todayU())/864e5),fmtD=d=>d.split('-').reverse().join('.'),addDays=n=>new Date(todayU()+n*864e5).toISOString().slice(0,10);
 const ymd=()=>addDays(0).slice(2).replace(/-/g,''),dstr=()=>fmtD(addDays(0)),hms=()=>nowD().toLocaleTimeString('vi-VN');
+function normShiftTime(v){
+  if(v===null||v===undefined)return '';
+  const s=String(v).trim();
+  if(!s)return '';
+  if(/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)){
+    const p=s.split(':');
+    return p[0].padStart(2,'0')+':'+p[1].padStart(2,'0');
+  }
+  if(/^\d{4}-\d{2}-\d{2}T/.test(s)){
+    const d=new Date(s);
+    if(!isNaN(d.getTime())){
+      if(d.getFullYear()<1905){
+        const vd=new Date(d.getTime()+7*3600*1000);
+        let hh=vd.getUTCHours(),mm=vd.getUTCMinutes(),ss=vd.getUTCSeconds();
+        if(ss>=30){mm++;if(mm>=60){mm=0;hh=(hh+1)%24;}}
+        return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+      }
+      return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    }
+  }
+  return s;
+}
+const cleanShiftList=arr=>(Array.isArray(arr)?arr:[]).filter(x=>x&&x.name&&String(x.name).trim().toLowerCase()!=='tên ca').map(x=>({...x,name:String(x.name).trim(),start:normShiftTime(x.start),end:normShiftTime(x.end)}));
 const DEFAULT_SHIFTS=[
   {id:'sh_sang',name:'Ca sáng',start:'07:00',end:'12:00'},
   {id:'sh_chieu',name:'Ca chiều',start:'12:00',end:'18:00'},
@@ -446,10 +469,15 @@ const DEFAULT_SHIFTS=[
 let SHIFTS=DEFAULT_SHIFTS.map(x=>({...x}));
 try{
   const savedSh=JSON.parse(localStorage.getItem('nl_shifts_v1')||'null');
-  if(Array.isArray(savedSh)&&savedSh.length)SHIFTS=savedSh.filter(x=>x&&x.name);
+  const cleaned=cleanShiftList(savedSh);
+  if(cleaned.length)SHIFTS=cleaned;
 }catch(e){}
 const saveShifts=()=>{try{localStorage.setItem('nl_shifts_v1',JSON.stringify(SHIFTS))}catch(e){}};
-const shiftTimeStr=s=>s&&s.start&&s.end?`${s.start} – ${s.end}`:(s&&s.time||'');
+const shiftTimeStr=s=>{
+  if(!s)return '';
+  const st=normShiftTime(s.start),en=normShiftTime(s.end);
+  return st&&en?`${st} – ${en}`:(s.time||'');
+};
 const getShiftHours=name=>{const f=SHIFTS.find(x=>x.name===name);return f?shiftTimeStr(f):'';};
 function drawShiftSelects(keepVal){
   const loginSel=$('#s');
@@ -3672,7 +3700,7 @@ function loadLocalState(){
     if(Array.isArray(st.orders))ORDERS=st.orders;
     if(Array.isArray(st.imports))IMPORTS=st.imports;
     if(Array.isArray(st.alog))ALOG=st.alog;
-    if(Array.isArray(st.shifts)&&st.shifts.length){SHIFTS=st.shifts.filter(x=>x&&x.name);saveShifts();}
+    if(Array.isArray(st.shifts)&&st.shifts.length){const cs=cleanShiftList(st.shifts);if(cs.length){SHIFTS=cs;saveShifts();}}
     return true;
   }catch(e){return false}
 }
@@ -3809,7 +3837,7 @@ function doPost(e){
         const ss = SpreadsheetApp.openById(args.spreadsheetId);
         const name = args.range.split('!')[0];
         const sh = ss.getSheetByName(name);
-        payload = { values: sh ? sh.getDataRange().getValues() : [], sheetTitle: ss.getName() };
+        payload = { values: sh ? sh.getDataRange().getDisplayValues() : [], sheetTitle: ss.getName() };
       } else if(action === 'update_values'){
         const ss = SpreadsheetApp.openById(args.spreadsheetId);
         const name = args.range.split('!')[0];
@@ -3957,7 +3985,7 @@ function rowsOf(tab){
   }
   if(tab==='ThucDon')return[['Tên món','Danh mục','Giá M','Giá S','Giá L','Công thức','Nhãn ưu tiên','Mô tả chi tiết','Tùy chọn Combo'],...MENU.map(m=>[m.n,CATS[m.c]?CATS[m.c][1]:'',dishPrice(m,1),dishPrice(m,0),dishPrice(m,2),JSON.stringify(m.r),m.tag||'normal',m.desc||'',JSON.stringify(m.comboSlots||[])].map(clean)),...TP.slice(1).map(t=>[t[0],'__TOPPING__',t[1],t[1],t[1],JSON.stringify(t[2]||{}),'topping','','[]'].map(clean))];
   if(tab==='TaiKhoan')return[['Tên đăng nhập','Họ tên','Vai trò','Salt','PassHash'],...ACC.map(a=>[a.user,a.name,a.role,a.s||'',a.h||''].map(clean))];
-  if(tab==='CaLamViec')return[['Mã ca','Tên ca','Giờ bắt đầu','Giờ kết thúc'],...SHIFTS.map(s=>[s.id||'',s.name,s.start||'',s.end||''].map(clean))];
+  if(tab==='CaLamViec')return[['Mã ca','Tên ca','Giờ bắt đầu','Giờ kết thúc'],...SHIFTS.map(s=>[clean(s.id||''),clean(s.name),s.start?"'"+normShiftTime(s.start):'',s.end?"'"+normShiftTime(s.end):''])];
   if(tab==='CauHinh'){
     const slimShop=normBankObj(SHOP);
     if(slimShop.bankOwnerRole.bankQr&&slimShop.bankOwnerRole.bankQr.length>15000)slimShop.bankOwnerRole.bankQr='';
@@ -4044,8 +4072,8 @@ async function pullSheet(opts={}){
       const S2=[];
       shRows.forEach((x,i)=>{
         const nm=String(x[1]||x[0]||'').trim();
-        if(!nm)return;
-        S2.push({id:String(x[0]||('sh_gs_'+i)).trim(),name:nm,start:String(x[2]||'').trim(),end:String(x[3]||'').trim()});
+        if(!nm||nm.toLowerCase()==='tên ca'||String(x[0]||'').trim().toLowerCase()==='mã ca')return;
+        S2.push({id:String(x[0]||('sh_gs_'+i)).trim(),name:nm,start:normShiftTime(x[2]),end:normShiftTime(x[3])});
       });
       if(S2.length){SHIFTS=S2;saveShifts();drawShiftSelects(SH);drawHandoverReceivers();}
     }
@@ -4264,7 +4292,7 @@ window.addEventListener('storage',e=>{
   }else if(e.key==='nl_shifts_v1'){
     try{
       const s=JSON.parse(e.newValue||'[]');
-      if(Array.isArray(s)&&s.length){SHIFTS=s.filter(x=>x&&x.name);drawShiftSelects(SH);drawHandoverReceivers();if($('#shlist'))drawShiftsMgr();if(!$('#v-shift').hidden)drawShift();}
+      if(Array.isArray(s)&&s.length){const cs=cleanShiftList(s);if(cs.length){SHIFTS=cs;drawShiftSelects(SH);drawHandoverReceivers();if($('#shlist'))drawShiftsMgr();if(!$('#v-shift').hidden)drawShift();}}
     }catch(_){}
   }
 });
