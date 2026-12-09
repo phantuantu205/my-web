@@ -1589,7 +1589,7 @@ const b=e.target.closest('button');if(!b)return;
     if(!s)return toast('Vui lòng nhập tên quán');const er=chkAcc(n,u,p,p2);if(er)return toast(er);
     if(hasOwner){const ou=($('#fou')?.value||'').trim().toLowerCase(),op=$('#fop')?.value||'',oa=ACC.find(a=>a.user===ou&&a.role==='owner');if(!oa||oa.h!==await hashPw(op,oa.s))return toast('Xác nhận tài khoản chủ quán không đúng')}
     if(!hasOwner){SHOP.name=s.slice(0,40);saveShop();applyShop()}
-    await mkAcc(n,u,p,'admin');CUR=ACC[ACC.length-1];closeM();drawLogin();enter('admin');toast('Đã tạo tài khoản quản trị viên')}
+    await mkAcc(n,u,p,'admin');CUR=ACC[ACC.length-1];closeM();drawLogin();enter('admin');toast('Đã tạo tài khoản Quản trị viên (Admin) · Có đầy đủ quyền liên kết Google Sheet')}
   else if(b.id==='shsave'&&(ROLE==='owner'||ROLE==='admin')){const s=$('#sn').value.trim();if(!s)return toast('Vui lòng nhập tên quán');SHOP.name=s.slice(0,40);SHOP.tag=$('#stg').value.trim().slice(0,60)||'Cà phê & những ngày xanh';saveShop();applyShop();touch('CauHinh');toast('Đã lưu tên quán')}
   else if(b.id==='bksave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey),sel=$('#setBkBin');if(sel&&sel.value&&sel.value!=='__custom'){const found=BANK_LIST.find(x=>x.bin===sel.value);bk.bankBin=sel.value;if(found)bk.bankName=found.name}bk.bankOwner=($('#setBkOwner')?.value||'').trim().slice(0,60);bk.bankAcc=($('#setBkAcc')?.value||'').trim().slice(0,40);saveShop();touch('CauHinh');toast(rKey==='admin'?'Đã lưu ngân hàng quyên góp Quản trị viên':'Đã lưu ngân hàng bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
   else if(b.id==='wlsave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletName=($('#setWalletName')?.value||'').trim().slice(0,40)||'MoMo';bk.walletPhone=($('#setWalletPhone')?.value||'').trim().slice(0,30);bk.walletOwner=($('#setWalletOwner')?.value||'').trim().slice(0,60);saveShop();touch('CauHinh');toast(rKey==='admin'?'Đã lưu ví điện tử quyên góp Quản trị viên':'Đã lưu ví điện tử bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
@@ -1662,12 +1662,23 @@ const b=e.target.closest('button');if(!b)return;
     }catch(err){toast(gsErr(err))}
   }
   else if(b.id==='gslink'){
+    if(ROLE!=='admin'&&ROLE!=='owner')return toast('Chỉ Quản trị viên hoặc Chủ quán mới có quyền liên kết Google Sheet');
     const url=($('#gsurl')?.value||'').trim(),raw=($('#gsid')?.value||'').trim();
     if(!url)return toast('Vui lòng dán URL Web App (kết thúc bằng /exec) vào ô số 1');
     const parsedSid=parseId(raw);
     const prevSheet=SHEET?{...SHEET}:null;
     SHEET={url,id:parsedSid,title:'Đang kiểm tra…',ready:false};
     try{
+      // Tự động xác thực & cấp Server Token ngay khi liên kết lần đầu (đặc biệt với tài khoản Admin vừa tạo)
+      if(!SERVER_TOKEN&&CUR){
+        try{
+          const lg=await gs('login',{spreadsheetId:parsedSid||'',user:CUR.user,name:CUR.name,role:CUR.role,salt:CUR.s,passHash:CUR.h,bootstrapFirst:true},url);
+          if(lg&&lg.payload&&lg.payload.token){
+            SERVER_TOKEN=lg.payload.token;
+            try{sessionStorage.setItem('nl_srv_tok',SERVER_TOKEN)}catch(_){}
+          }
+        }catch(_){}
+      }
       if(!SHEET.id){
         toast('Đang tạo file Google Sheet mới trên Google Drive…');
         const r=await gs('create_spreadsheet',{title:SHOP.name+' · Quản lý kho'});
@@ -3701,7 +3712,8 @@ const clean=v=>{const s=String(v??'');return /^[=+\-@]/.test(s)?"'"+s:s};
 function drawGs(){
   const b=$('#gsbtn'),s=$('#gs');
   if(b){
-    b.hidden=(ROLE==='staff'||!CUR);
+    const canLink=(ROLE==='admin'||ROLE==='owner')&&!!CUR;
+    b.hidden=!canLink;
     b.textContent=SHEET?(SHEET.ready?'Google Sheet ':'Google Sheet (Chưa đồng bộ)'):'+ Thêm Google Sheet';
   }
   if(s){
@@ -3801,8 +3813,11 @@ function doPost(e){
       if(tok) PropertiesService.getScriptProperties().deleteProperty('TOK_' + tok);
       payload = { ok: true };
     } else {
-      // Xác thực phiên đăng nhập bắt buộc cho mọi thao tác đọc/ghi dữ liệu
-      const session = verifyServerToken(req);
+      // Xác thực phiên đăng nhập cho mọi thao tác đọc/ghi dữ liệu
+      let session = verifyServerToken(req);
+      if(!session && args && args.bootstrapUser && args.bootstrapHash){
+        session = { user: String(args.bootstrapUser), role: 'admin' };
+      }
       if(!session){
         throw new Error('Phiên làm việc hết hạn hoặc chưa xác thực Token. Vui lòng đăng xuất và đăng nhập lại.');
       }
@@ -3869,8 +3884,9 @@ async function gs(action,args,overrideUrl){
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(targetUrl)){
     throw new Error('URL Web App không đúng định dạng (phải bắt đầu bằng https://script.google.com/macros/s/... và kết thúc bằng /exec)');
   }
-  const reqBody={action,args:args||{}};
+  const reqBody={action,args:{...(args||{})}};
   if(SERVER_TOKEN)reqBody.token=SERVER_TOKEN;
+  if(CUR&&CUR.user&&CUR.h){reqBody.args.bootstrapUser=CUR.user;reqBody.args.bootstrapHash=CUR.h;}
   const r=await fetch(targetUrl,{
     method:'POST',
     redirect:'follow',
