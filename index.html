@@ -1019,7 +1019,7 @@ function enter(role){
   $('#tabs').hidden=isStaff;
   updateHwBadge();drawGs();drawCats();drawFavs();view(isAdmin?'admin':'pos');drawOrder();drawOpts();saveLocalState();
   if(!isStaff){scan('first');drawFinStats();drawRep();if(SHEET&&SHEET.ready)touch('Kho','BaoCaoTaiChinh');}
-  if(SHEET&&SHEET.url&&SHEET.id){setTimeout(()=>safeAutoPull({force:true}),300);}
+  
   tick();scrollTo(0,0);
 }
 async function syncAccountsFromCloud(targetSheetId){
@@ -1096,10 +1096,12 @@ function drawMenuMgr(){
     }).join('')}
   </div>`:'<div class="empty">Chưa có món nào trong thực đơn</div>';
 }
+let CUR_VIEW='pos';
 function view(v){
   if(ROLE==='staff'&&(v==='menu'||v==='kho'||v==='fin'||v==='bao'||v==='admin')){toast('Nhân viên không có quyền truy cập mục này');v='pos'}
   if(ROLE!=='owner'&&v==='menu'){toast('Chỉ Chủ quán mới có quyền quản lý thực đơn');v=ROLE==='admin'?'admin':'pos'}
   if(ROLE==='admin'&&v==='pos')v='admin';
+  CUR_VIEW=v;
   $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='shift'?'pos':v)));
   ['pos','menu','kho','fin','bao','shift','admin'].forEach(k=>$('#v-'+k).hidden=k!==v);
   if(v==='menu')drawMenuMgr();if(v==='shift')drawShift();if(v==='fin'){drawFinStats();touch('BaoCaoTaiChinh');}if(v==='bao')drawRep();if(v==='admin')drawAdmin();if(v==='kho'){drawKho();touch('Kho');}
@@ -1686,17 +1688,17 @@ const b=e.target.closest('button');if(!b)return;
         SHEET.title=r.payload.title||(SHOP.name+' · Quản lý kho');
         SHEET.ready=true;
         saveS();
-        for(const t of TABS)await writeTab(t);
+        await Promise.all(TABS.map(t=>writeTab(t)));
         drawGs();openSheet();toast('Đã tạo mới & đồng bộ xong file "'+SHEET.title+'"!');
       }else{
         toast('Đang kết nối & kiểm tra các tab trong Google Sheet…');
-        for(const t of TABS)await gs('add_sheet',{spreadsheetId:SHEET.id,title:t});
+        await Promise.all(TABS.map(t=>gs('add_sheet',{spreadsheetId:SHEET.id,title:t})));
         const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A1:A2'});
         SHEET.title=(r.payload&&r.payload.sheetTitle)?r.payload.sheetTitle:('Google Sheet ('+SHEET.id.slice(0,8)+'…)');
         const existingRows=vals(r.payload);
         // Nếu tab Kho chưa có dữ liệu, tự động khởi tạo toàn bộ 9 tab luôn để dùng được ngay
         if(!existingRows||existingRows.length<=1){
-          for(const t of TABS)await writeTab(t);
+          await Promise.all(TABS.map(t=>writeTab(t)));
           SHEET.ready=true;
           saveS();drawGs();openSheet();
           toast('Đã liên kết & tự động khởi tạo dữ liệu lên "'+SHEET.title+'"!');
@@ -1711,7 +1713,7 @@ const b=e.target.closest('button');if(!b)return;
     }
   }
   else if(b.id==='gspull'){try{toast('Đang lấy dữ liệu từ Sheet…');await pullSheet();closeM();toast('Đã tải dữ liệu từ Google Sheet')}catch(err){toast(gsErr(err))}}
-  else if(b.id==='gspush'){try{toast('Đang đẩy dữ liệu lên Sheet…');for(const t of TABS)await writeTab(t);SHEET.ready=true;saveS();drawGs();closeM();toast('Đã ghi đè dữ liệu lên Google Sheet')}catch(err){toast(gsErr(err))}}
+  else if(b.id==='gspush'){try{toast('Đang đẩy dữ liệu lên Sheet…');await Promise.all(TABS.map(t=>writeTab(t)));SHEET.ready=true;saveS();drawGs();closeM();toast('Đã ghi đè dữ liệu lên Google Sheet')}catch(err){toast(gsErr(err))}}
   })();
   // --- click handler ---
   await (async () => {
@@ -2871,7 +2873,6 @@ $('#logout').onclick=async()=>{
   try{
     sessionStorage.removeItem('nl_srv_tok');
     localStorage.removeItem(LS_SESSION);
-    localStorage.removeItem(LS_STATE);
   }catch(e){}
   drawLogin();$('#app').hidden=true;$('#login').hidden=false;$('#u').value='';$('#p').value='';$('#p').type='password';$('#eye').textContent='Hiện';scrollTo(0,0);toast('Đã đăng xuất & xóa bộ nhớ đệm phiên làm việc')
 };
@@ -3671,7 +3672,7 @@ function saveLocalState(){
       tbl:TBL.map(t=>({id:t.id,order:t.id===curT?order:t.order})),
       notes:NOTES,shf:SHF,reports:REPORTS,orders:ORDERS,imports:IMPORTS,alog:ALOG,shifts:SHIFTS
     }));
-    if(CUR)localStorage.setItem(LS_SESSION,JSON.stringify({user:CUR.user,shift:SH}));
+    if(CUR)localStorage.setItem(LS_SESSION,JSON.stringify({user:CUR.user,name:CUR.name,role:CUR.role,s:CUR.s,h:CUR.h,shift:SH,view:CUR_VIEW}));
     else localStorage.removeItem(LS_SESSION);
   }catch(e){
     if(e&&(e.name==='QuotaExceededError'||e.code===22)){
@@ -3723,7 +3724,7 @@ function drawGs(){
 }
 function openNote(){openM(`<h3>Ghi chú cho Bàn ${curT}</h3><input id="nt"maxlength="120"value="${esc(NOTES[curT]||'')}"placeholder="Ví dụ: Ít ngọt, mang ra cùng lúc…"><div class="acts"><button class="btn"id="mc">Hủy</button><button class="btn r"id="ntx">Xóa ghi chú</button><button class="btn d"id="nts">Lưu</button></div>`);$('#nt').focus()}
 function showNote(){const n=NOTES[curT]||'',b=$('#notebox');b.hidden=!n;b.textContent='Ghi chú: '+n;$('#memotxt').textContent=n||'Chưa có ghi chú'}
-const touch=(...t)=>{saveLocalState();if(SHEET&&SHEET.ready){t.forEach(x=>DIRTY.add(x));clearTimeout(FT);FT=setTimeout(flush,2500)}};
+const touch=(...t)=>{saveLocalState();if(SHEET&&SHEET.ready){t.forEach(x=>DIRTY.add(x));clearTimeout(FT);FT=setTimeout(flush,250)}};
 
 const GS_CODE=`const TABS = ['Kho','DonHang','NhapKho','BaoCao','BaoCaoTaiChinh','ThucDon','Ban','TaiKhoan','CaLamViec'];
 const ADMIN_EMAIL = 'admin@yourdomain.com';
@@ -4013,7 +4014,7 @@ function rowsOf(tab){
 }
 async function writeTab(tab){const v=rowsOf(tab);await gs('clear_values',{spreadsheetId:SHEET.id,range:tab+'!A1:Z2000'});await gs('update_values',{spreadsheetId:SHEET.id,range:tab+'!A1',values:v})}
 async function flush(){if(!SHEET||!SHEET.ready||!DIRTY.size)return;if(FLYING)return FLYING;const list=[...DIRTY];DIRTY.clear();
-  FLYING=(async()=>{try{for(const t of list)await writeTab(t)}catch(e){list.forEach(t=>DIRTY.add(t));toast('Đồng bộ Sheet lỗi: '+gsErr(e))}finally{FLYING=null;if(DIRTY.size){clearTimeout(FT);FT=setTimeout(flush,2500)}}})();return FLYING}
+  FLYING=(async()=>{try{for(const t of list)await writeTab(t)}catch(e){list.forEach(t=>DIRTY.add(t));toast('Đồng bộ Sheet lỗi: '+gsErr(e))}finally{FLYING=null;if(DIRTY.size){clearTimeout(FT);FT=setTimeout(flush,350)}}})();return FLYING}
 function vals(p){if(!p||typeof p!=='object')return null;if(Array.isArray(p.values))return p.values;for(const k in p){const v=vals(p[k]);if(v)return v}return null}
 function parseId(s){
   const raw=String(s||'').trim();
@@ -4027,7 +4028,16 @@ async function pullSheet(opts={}){
     await flush();
     if(DIRTY.size>0)throw new Error('Đang có dữ liệu cục bộ chưa đồng bộ lên Sheet, tạm hoãn tải về để tránh mất dữ liệu');
   }
-  const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A2:J500'}),rows=vals(r.payload);
+  const [r,m,imp,ord,shRes,tkRes,cfgRes]=await Promise.all([
+    gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A2:J500'}),
+    gs('get_values',{spreadsheetId:SHEET.id,range:'ThucDon!A2:I200'}).catch(()=>({payload:null})),
+    gs('get_values',{spreadsheetId:SHEET.id,range:'NhapKho!A2:G500'}).catch(()=>({payload:null})),
+    gs('get_values',{spreadsheetId:SHEET.id,range:'DonHang!A2:J500'}).catch(()=>({payload:null})),
+    gs('get_values',{spreadsheetId:SHEET.id,range:'CaLamViec!A2:D100'}).catch(()=>({payload:null})),
+    gs('get_values',{spreadsheetId:SHEET.id,range:'TaiKhoan!A2:E200'}).catch(()=>({payload:null})),
+    gs('get_values',{spreadsheetId:SHEET.id,range:'CauHinh!A2:B50'}).catch(()=>({payload:null}))
+  ]);
+  const rows=vals(r.payload);
   if(!rows)throw new Error('Không đọc được dữ liệu từ file Sheet');
   const byN={};Object.entries(GRP).forEach(([k,v])=>byN[v.n.toLowerCase()]=k);
   const L=[];
@@ -4044,9 +4054,9 @@ async function pullSheet(opts={}){
     }
     if(!g){g='g'+(++GN);const u=String(x[4]||'g').trim()||'g';GRP[g]={n:gn,c:code.split(' ')[0]||'NL',u,eu:u==='g'?['kg',1000]:u==='ml'?['lít',1000]:['cái',1],cost:+x[7]||0};byN[gn.toLowerCase()]=g}
     const v=+x[3]||0,d=String(x[5]||'').slice(0,10)||addDays(30),c=+x[7]||GRP[g].cost||0,mx=Math.max(+x[8]||v,v,1),impDt=String(x[9]||'').slice(0,10);if(c>0)GRP[g].cost=c;L.push({id:'l'+(i+1),g,code,v,max:mx,d,cost:c,importDate:impDt})});
-  const m=await gs('get_values',{spreadsheetId:SHEET.id,range:'ThucDon!A2:I200'}),mr=vals(m.payload);
+  const mr=vals(m.payload);
   if(mr&&mr.length){const oldImgMap={};MENU.forEach(om=>{if(om.img)oldImgMap[om.n.toLowerCase()]=om.img});const M2=[],TP2=[['Không topping',0,{}]];mr.forEach(x=>{const n=String(x[0]||'').trim();if(!n)return;const catCol=String(x[1]||'').trim();let rec={},cSlots=[];try{rec=JSON.parse(x[5]||x[3]||'{}')}catch(e){}try{cSlots=JSON.parse(x[8]||'[]')}catch(e){}if(catCol==='__TOPPING__'||String(x[6]||'').trim()==='topping'){TP2.push([n,+x[2]||0,rec]);return;}const ci=CATS.findIndex(c=>c[1]===catCol);const pM=+x[2]||30000;const prices=(x[3]!==undefined&&x[4]!==undefined&&x[3]!==''&&x[4]!=='')?[+x[3]||0,pM,+x[4]||0]:null;const tg=['bestseller','combo','normal'].includes(String(x[6]||'').trim())?String(x[6]).trim():'normal';const ds=String(x[7]||'').trim();M2.push({n,c:ci<0?0:ci,p:pM,prices,tag:tg,desc:ds,img:oldImgMap[n.toLowerCase()]||'',r:rec,comboSlots:Array.isArray(cSlots)?cSlots:[]})});if(M2.length)MENU=M2;if(TP2.length>1)TP=TP2}
-  const imp=await gs('get_values',{spreadsheetId:SHEET.id,range:'NhapKho!A2:G500'}),ir=vals(imp.payload);
+  const ir=vals(imp.payload);
   if(ir&&ir.length){
     const IM2=[];
     ir.forEach(x=>{
@@ -4057,7 +4067,7 @@ async function pullSheet(opts={}){
     });
     if(IM2.length)IMPORTS=IM2;
   }
-  const ord=await gs('get_values',{spreadsheetId:SHEET.id,range:'DonHang!A2:J500'}),orows=vals(ord.payload);
+  const orows=vals(ord.payload);
   if(orows&&orows.length){
     const O2=[];
     orows.forEach(x=>{
@@ -4076,7 +4086,7 @@ async function pullSheet(opts={}){
     if(O2.length)ORDERS=O2;
   }
   try{
-    const shRes=await gs('get_values',{spreadsheetId:SHEET.id,range:'CaLamViec!A2:D100'}),shRows=vals(shRes.payload);
+    const shRows=vals(shRes.payload);
     if(shRows&&shRows.length){
       const S2=[];
       shRows.forEach((x,i)=>{
@@ -4088,7 +4098,7 @@ async function pullSheet(opts={}){
     }
   }catch(_){}
   try{
-    const tkRes=await gs('get_values',{spreadsheetId:SHEET.id,range:'TaiKhoan!A2:E200'}),tkRows=vals(tkRes.payload);
+    const tkRows=vals(tkRes.payload);
     if(tkRows&&tkRows.length){
       let accChanged=false;
       tkRows.forEach(x=>{
@@ -4107,7 +4117,7 @@ async function pullSheet(opts={}){
     }
   }catch(_){}
   try{
-    const cfgRes=await gs('get_values',{spreadsheetId:SHEET.id,range:'CauHinh!A2:B50'}),cfgRows=vals(cfgRes.payload);
+    const cfgRows=vals(cfgRes.payload);
     if(cfgRows&&cfgRows.length){
       const map={};
       cfgRows.forEach(r=>{if(r&&r[0])map[String(r[0]).trim()]=r[1];});
@@ -4164,7 +4174,8 @@ async function safeAutoPull(opts={}){
     PULLING=false;
   }
 }
-setInterval(()=>safeAutoPull(),12000);
+setInterval(()=>safeAutoPull(),2500);
+window.addEventListener('beforeunload',()=>{if(SHEET&&SHEET.ready&&DIRTY.size)flush();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)safeAutoPull({force:true});});
 window.addEventListener('focus',()=>{safeAutoPull({force:true});});
 
@@ -4274,33 +4285,44 @@ applyCustomTheme();
 applyShop();drawLogin();
 const hasSavedState=loadLocalState();
 drawShiftSelects();
+let restoredInstant=false;
+try{
+  const savedSess=JSON.parse(localStorage.getItem(LS_SESSION)||'null');
+  if(savedSess&&savedSess.user){
+    let matched=ACC.find(a=>a.user===savedSess.user);
+    if(!matched&&savedSess.role&&savedSess.h&&savedSess.s){
+      matched={user:savedSess.user,name:savedSess.name||savedSess.user,role:savedSess.role,s:savedSess.s,h:savedSess.h};
+      ACC.push(matched);
+      saveAcc();
+    }
+    if(matched){
+      CUR=matched;
+      const selEl=$('#s');
+      if(selEl&&savedSess.shift){
+        const opt=[...selEl.options].find(o=>o.value===savedSess.shift||o.value.startsWith(savedSess.shift));
+        if(opt)selEl.value=opt.value;
+      }
+      enter(matched.role);
+      if(savedSess.view&&savedSess.view!==CUR_VIEW)view(savedSess.view);
+      restoredInstant=true;
+    }else{
+      localStorage.removeItem(LS_SESSION);
+    }
+  }
+}catch(e){}
+if(!restoredInstant){
+  drawGs();drawCats();drawFavs();drawOpts();drawOrder();drawRep();scan('first');tick();
+}
 (async()=>{
   if(SHEET&&SHEET.url&&SHEET.id){
     await syncAccountsFromCloud(SHEET.id);
+    if(CUR){
+      const refreshed=ACC.find(a=>a.user===CUR.user);
+      if(refreshed)CUR=refreshed;
+    }
     if(SHEET.ready){
       try{await pullSheet({force:true});}catch(_){}
     }
-  }
-  try{
-    const savedSess=JSON.parse(localStorage.getItem(LS_SESSION)||'null');
-    if(savedSess&&savedSess.user){
-      const matched=ACC.find(a=>a.user===savedSess.user);
-      if(matched){
-        CUR=matched;
-        const selEl=$('#s');
-        if(selEl&&savedSess.shift){
-          const opt=[...selEl.options].find(o=>o.value.startsWith(savedSess.shift));
-          if(opt)selEl.value=opt.value;
-        }
-        enter(matched.role);
-        return;
-      }else{
-        localStorage.removeItem(LS_SESSION);
-      }
-    }
-  }catch(e){}
-  if(!CUR){
-    drawGs();drawCats();drawFavs();drawOpts();drawOrder();drawRep();scan('first');tick();
   }
 })();
 window.addEventListener('storage',e=>{
