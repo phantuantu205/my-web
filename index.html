@@ -1011,12 +1011,14 @@ function enter(role){
   $('#tabs').hidden=isStaff;
   updateHwBadge();drawGs();drawCats();drawFavs();view(isAdmin?'admin':'pos');drawOrder();drawOpts();saveLocalState();
   if(!isStaff){scan('first');drawFinStats();drawRep();if(SHEET&&SHEET.ready)touch('Kho','BaoCaoTaiChinh');}
+  if(SHEET&&SHEET.url&&SHEET.id){setTimeout(()=>safeAutoPull({force:true}),300);}
   tick();scrollTo(0,0);
 }
-async function syncAccountsFromCloud(){
-  if(!SHEET||!SHEET.url||!SHEET.id)return false;
+async function syncAccountsFromCloud(targetSheetId){
+  const sid=targetSheetId||(SHEET&&SHEET.id)||'';
+  if(!SHEET||!SHEET.url||!sid)return false;
   try{
-    const res=await gs('sync_accounts',{spreadsheetId:SHEET.id});
+    const res=await gs('sync_accounts',{spreadsheetId:sid});
     const rows=vals(res.payload);
     if(rows&&rows.length){
       let changed=false;
@@ -1054,8 +1056,9 @@ $('#go').onclick=async()=>{
   FAIL=0;CUR=a;
   if(SHEET&&SHEET.url){
     try{
-      const lg=await gs('login',{spreadsheetId:SHEET.id||'',user:a.user,name:a.name,role:a.role,salt:a.s,passHash:a.h,bootstrapFirst:ACC.length===1});
+      const lg=await gs('login',{spreadsheetId:SHEET.id||'',user:a.user,name:a.name,role:a.role,salt:a.s,passHash:a.h,bootstrapFirst:true});
       if(lg&&lg.payload&&lg.payload.token){SERVER_TOKEN=lg.payload.token;try{sessionStorage.setItem('nl_srv_tok',SERVER_TOKEN)}catch(_){}}
+      if(SHEET.id&&ACC.length){touch('TaiKhoan');}
     }catch(_){}
   }
   enter(a.role)};
@@ -1434,7 +1437,7 @@ const pm=e.target.closest('[data-pm]');
     PAY_STATE.walletApp=wa.dataset.wapp;
     if((ROLE==='owner'||ROLE==='admin')&&PAY_STATE.walletApp!=='Thẻ POS'){
       SHOP.bankOwnerRole.walletName=PAY_STATE.walletApp;
-      saveShop();touch();
+      saveShop();touch('CauHinh');
     }
     $('#pmBody').innerHTML=renderPayBody(tot);
     return;
@@ -1448,7 +1451,7 @@ const pm=e.target.closest('[data-pm]');
   }
   if(e.target.id==='qrClear'){
     if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được xóa mã QR bán hàng');
-    SHOP.bankOwnerRole.bankQr='';saveShop();touch();
+    SHOP.bankOwnerRole.bankQr='';saveShop();touch('CauHinh');
     const tot=order.reduce((s,x)=>s+x.p*x.q,0);
     $('#pmBody').innerHTML=renderPayBody(tot);
     toast('Đã xóa ảnh mã QR Chủ quán');
@@ -1456,7 +1459,7 @@ const pm=e.target.closest('[data-pm]');
   }
   if(e.target.id==='walletQrClear'){
     if(ROLE!=='owner'&&ROLE!=='admin')return toast('Chỉ Chủ quán hoặc Quản trị viên mới được xóa ảnh QR ví');
-    SHOP.bankOwnerRole.walletQr='';SHOP.bankOwnerRole.walletRaw='';saveShop();touch();
+    SHOP.bankOwnerRole.walletQr='';SHOP.bankOwnerRole.walletRaw='';saveShop();touch('CauHinh');
     const tot=order.reduce((s,x)=>s+x.p*x.q,0);
     $('#pmBody').innerHTML=renderPayBody(tot);
     toast('Đã xóa ảnh mã QR Ví điện tử Chủ quán');
@@ -1579,11 +1582,11 @@ const b=e.target.closest('button');if(!b)return;
     if(hasOwner){const ou=($('#fou')?.value||'').trim().toLowerCase(),op=$('#fop')?.value||'',oa=ACC.find(a=>a.user===ou&&a.role==='owner');if(!oa||oa.h!==await hashPw(op,oa.s))return toast('Xác nhận tài khoản chủ quán không đúng')}
     if(!hasOwner){SHOP.name=s.slice(0,40);saveShop();applyShop()}
     await mkAcc(n,u,p,'admin');CUR=ACC[ACC.length-1];closeM();drawLogin();enter('admin');toast('Đã tạo tài khoản quản trị viên')}
-  else if(b.id==='shsave'&&(ROLE==='owner'||ROLE==='admin')){const s=$('#sn').value.trim();if(!s)return toast('Vui lòng nhập tên quán');SHOP.name=s.slice(0,40);SHOP.tag=$('#stg').value.trim().slice(0,60)||'Cà phê & những ngày xanh';saveShop();applyShop();touch();toast('Đã lưu tên quán')}
-  else if(b.id==='bksave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey),sel=$('#setBkBin');if(sel&&sel.value&&sel.value!=='__custom'){const found=BANK_LIST.find(x=>x.bin===sel.value);bk.bankBin=sel.value;if(found)bk.bankName=found.name}bk.bankOwner=($('#setBkOwner')?.value||'').trim().slice(0,60);bk.bankAcc=($('#setBkAcc')?.value||'').trim().slice(0,40);saveShop();touch();toast(rKey==='admin'?'Đã lưu ngân hàng quyên góp Quản trị viên':'Đã lưu ngân hàng bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
-  else if(b.id==='wlsave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletName=($('#setWalletName')?.value||'').trim().slice(0,40)||'MoMo';bk.walletPhone=($('#setWalletPhone')?.value||'').trim().slice(0,30);bk.walletOwner=($('#setWalletOwner')?.value||'').trim().slice(0,60);saveShop();touch();toast(rKey==='admin'?'Đã lưu ví điện tử quyên góp Quản trị viên':'Đã lưu ví điện tử bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
-  else if(b.id==='setQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.bankQr='';saveShop();touch();if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ngân hàng')}
-  else if(b.id==='setWalletQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletQr='';bk.walletRaw='';saveShop();touch();if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ví điện tử')}
+  else if(b.id==='shsave'&&(ROLE==='owner'||ROLE==='admin')){const s=$('#sn').value.trim();if(!s)return toast('Vui lòng nhập tên quán');SHOP.name=s.slice(0,40);SHOP.tag=$('#stg').value.trim().slice(0,60)||'Cà phê & những ngày xanh';saveShop();applyShop();touch('CauHinh');toast('Đã lưu tên quán')}
+  else if(b.id==='bksave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey),sel=$('#setBkBin');if(sel&&sel.value&&sel.value!=='__custom'){const found=BANK_LIST.find(x=>x.bin===sel.value);bk.bankBin=sel.value;if(found)bk.bankName=found.name}bk.bankOwner=($('#setBkOwner')?.value||'').trim().slice(0,60);bk.bankAcc=($('#setBkAcc')?.value||'').trim().slice(0,40);saveShop();touch('CauHinh');toast(rKey==='admin'?'Đã lưu ngân hàng quyên góp Quản trị viên':'Đã lưu ngân hàng bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
+  else if(b.id==='wlsave'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletName=($('#setWalletName')?.value||'').trim().slice(0,40)||'MoMo';bk.walletPhone=($('#setWalletPhone')?.value||'').trim().slice(0,30);bk.walletOwner=($('#setWalletOwner')?.value||'').trim().slice(0,60);saveShop();touch('CauHinh');toast(rKey==='admin'?'Đã lưu ví điện tử quyên góp Quản trị viên':'Đã lưu ví điện tử bán hàng Chủ quán');if($('#adbankModalFlag'))openAdminBankModal();else openSettings()}
+  else if(b.id==='setQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.bankQr='';saveShop();touch('CauHinh');if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ngân hàng')}
+  else if(b.id==='setWalletQrClear'&&(ROLE==='owner'||ROLE==='admin')){const rKey=(b.dataset.bkrole==='admin'||b.dataset.bkrole==='owner')?b.dataset.bkrole:(ROLE==='admin'?'admin':'owner'),bk=getBankForRole(rKey);bk.walletQr='';bk.walletRaw='';saveShop();touch('CauHinh');if($('#adbankModalFlag'))openAdminBankModal();else openSettings();toast('Đã xóa ảnh mã QR ví điện tử')}
   else if(b.id==='saveMenuPrices'&&ROLE==='owner'){
     const inputs=$$('.mp-in');
     for(const inp of inputs){
@@ -1796,7 +1799,7 @@ if(e.target.id==='donateAmtIn'){
     const bk=SHOP.bankOwnerRole;
     if(e.target.id==='bkOwner')bk.bankOwner=e.target.value.slice(0,60);
     if(e.target.id==='bkAcc')bk.bankAcc=e.target.value.slice(0,40);
-    saveShop();touch();
+    saveShop();touch('CauHinh');
     refreshLiveQrPreview();
   }else if(e.target.id==='payWalletName'||e.target.id==='payWalletPhone'||e.target.id==='payWalletOwner'){
     if(ROLE!=='owner'&&ROLE!=='admin')return;
@@ -1804,7 +1807,7 @@ if(e.target.id==='donateAmtIn'){
     if(e.target.id==='payWalletName'){bk.walletName=e.target.value.slice(0,40);PAY_STATE.walletApp=bk.walletName||'MoMo'}
     if(e.target.id==='payWalletPhone')bk.walletPhone=e.target.value.slice(0,30);
     if(e.target.id==='payWalletOwner')bk.walletOwner=e.target.value.slice(0,60);
-    saveShop();touch();
+    saveShop();touch('CauHinh');
   }else if(e.target.id==='setBkOwner'||e.target.id==='setBkAcc'||e.target.id==='setWalletName'||e.target.id==='setWalletPhone'||e.target.id==='setWalletOwner'){
     if(ROLE!=='owner'&&ROLE!=='admin')return;
     const rKey=$('#adbankModalFlag')?'admin':(ROLE==='admin'?'admin':'owner');
@@ -1814,7 +1817,7 @@ if(e.target.id==='donateAmtIn'){
     if(e.target.id==='setWalletName')bk.walletName=e.target.value.slice(0,40);
     if(e.target.id==='setWalletPhone')bk.walletPhone=e.target.value.slice(0,30);
     if(e.target.id==='setWalletOwner')bk.walletOwner=e.target.value.slice(0,60);
-    saveShop();touch();
+    saveShop();touch('CauHinh');
     refreshSetQrPreview(rKey);
   }
   })();
@@ -1880,7 +1883,7 @@ if(e.target.id==='bkBin'){
     }else if(!val){
       bk.bankBin='';bk.bankName='';
     }
-    saveShop();touch();
+    saveShop();touch('CauHinh');
     refreshLiveQrPreview();
     return;
   }
@@ -1896,7 +1899,7 @@ if(e.target.id==='bkBin'){
     }else if(!val){
       bk.bankBin='';bk.bankName='';
     }
-    saveShop();touch();
+    saveShop();touch('CauHinh');
     refreshSetQrPreview(rKey);
     return;
   }
@@ -3176,9 +3179,9 @@ async function importBankQr(dataUrl,rKey){
     const f=BANK_LIST.find(b=>b.bin===p.bin);
     bk.bankBin=p.bin;bk.bankName=f?f.name:('Ngân hàng '+p.bin);bk.bankAcc=p.acc.slice(0,40);
     if(!bk.bankOwner&&p.name)bk.bankOwner=p.name.slice(0,60);
-    saveShop();touch();return{ok:true,p,bank:bk.bankName};
+    saveShop();touch('CauHinh');return{ok:true,p,bank:bk.bankName};
   }
-  saveShop();touch();
+  saveShop();touch('CauHinh');
   return{ok:false,msg:!txt?'Không đọc được mã QR trong ảnh. Hãy tải ảnh QR rõ nét (chụp thẳng, thấy đủ 4 góc) hoặc chọn ngân hàng và nhập STK thủ công.':p&&p.err==='crc'?'Mã QR đọc bị sai (kiểm tra CRC không khớp). Hãy tải lại ảnh rõ hơn.':'Ảnh có mã QR nhưng không phải VietQR chuyển khoản ngân hàng (có thể là QR ví điện tử). Hãy chọn ngân hàng và nhập STK thủ công.'};
 }
 function qrToast(r,who){toast(r.ok?`Đã đọc mã QR ${who}: ${r.bank} · STK ${r.p.acc} · QR sẽ tự điền số tiền khi khách quét`:r.msg)}
@@ -3239,15 +3242,15 @@ async function importWalletQr(dataUrl,rKey){
   let txt='';try{txt=await decodeQrFromDataUrl(dataUrl)}catch(e){}
   const cleanTxt=String(txt||'').trim();
   const p=parseBankQr(cleanTxt);
-  if(p&&!p.err&&cleanTxt.length<=900){bk.walletRaw=cleanTxt;const g=guessWallet(p,cleanTxt);if(g)bk.walletName=g;saveShop();touch();return{ok:true,wallet:bk.walletName}}
+  if(p&&!p.err&&cleanTxt.length<=900){bk.walletRaw=cleanTxt;const g=guessWallet(p,cleanTxt);if(g)bk.walletName=g;saveShop();touch('CauHinh');return{ok:true,wallet:bk.walletName}}
   if(/^(https?:\/\/|momo:\/\/|zalopay:\/\/)/i.test(cleanTxt)&&cleanTxt.length<=900){
     bk.walletRaw=cleanTxt;
     if(/momo/i.test(cleanTxt))bk.walletName='MoMo';
     else if(/zalopay/i.test(cleanTxt))bk.walletName='ZaloPay';
     else if(/vnpay/i.test(cleanTxt))bk.walletName='VNPay';
-    saveShop();touch();return{ok:true,wallet:bk.walletName};
+    saveShop();touch('CauHinh');return{ok:true,wallet:bk.walletName};
   }
-  saveShop();touch();
+  saveShop();touch('CauHinh');
   return{ok:false,msg:!cleanTxt?'Không đọc được mã QR trong ảnh ví. Hãy tải ảnh QR rõ nét (thấy đủ 4 góc).':p&&p.err==='crc'?'Mã QR ví đọc bị sai (CRC không khớp). Hãy tải lại ảnh rõ hơn.':'Đây không phải mã “QR Nhận tiền Đa năng” (chuẩn VietQR) nên không tự điền số tiền được. Hãy mở mục Nhận tiền của MoMo/ZaloPay, chọn QR Đa năng rồi tải ảnh đó lên.'};
 }
 const walletToast=(r,who)=>toast(r.ok?`Đã đọc mã QR ví ${who}: ${r.wallet||'ví điện tử'} · QR sẽ tự điền số tiền khi khách quét`:r.msg);
@@ -3600,7 +3603,7 @@ $('#setbtn').onclick=openSettings;
 
 
 /* ===== liên kết Google Sheet + ghi chú ===== */
-const TABS=['Kho','DonHang','NhapKho','BaoCao','BaoCaoTaiChinh','ThucDon','Ban','TaiKhoan','CaLamViec'];
+const TABS=['Kho','DonHang','NhapKho','BaoCao','BaoCaoTaiChinh','ThucDon','Ban','TaiKhoan','CaLamViec','CauHinh'];
 const LEGACY_DEMO_URLS=[
   'https://script.google.com/macros/s/AKfycbznq1B4M0k7rQ7aI-Z30c6-7z7u-P26s2i5eM7j7bC8h5R_4u9Z6m8W_1t6Y/exec'
 ];
@@ -3955,6 +3958,20 @@ function rowsOf(tab){
   if(tab==='ThucDon')return[['Tên món','Danh mục','Giá M','Giá S','Giá L','Công thức','Nhãn ưu tiên','Mô tả chi tiết','Tùy chọn Combo'],...MENU.map(m=>[m.n,CATS[m.c]?CATS[m.c][1]:'',dishPrice(m,1),dishPrice(m,0),dishPrice(m,2),JSON.stringify(m.r),m.tag||'normal',m.desc||'',JSON.stringify(m.comboSlots||[])].map(clean)),...TP.slice(1).map(t=>[t[0],'__TOPPING__',t[1],t[1],t[1],JSON.stringify(t[2]||{}),'topping','','[]'].map(clean))];
   if(tab==='TaiKhoan')return[['Tên đăng nhập','Họ tên','Vai trò','Salt','PassHash'],...ACC.map(a=>[a.user,a.name,a.role,a.s||'',a.h||''].map(clean))];
   if(tab==='CaLamViec')return[['Mã ca','Tên ca','Giờ bắt đầu','Giờ kết thúc'],...SHIFTS.map(s=>[s.id||'',s.name,s.start||'',s.end||''].map(clean))];
+  if(tab==='CauHinh'){
+    const slimShop=normBankObj(SHOP);
+    if(slimShop.bankOwnerRole.bankQr&&slimShop.bankOwnerRole.bankQr.length>15000)slimShop.bankOwnerRole.bankQr='';
+    if(slimShop.bankOwnerRole.walletQr&&slimShop.bankOwnerRole.walletQr.length>15000)slimShop.bankOwnerRole.walletQr='';
+    if(slimShop.bankAdminRole.bankQr&&slimShop.bankAdminRole.bankQr.length>15000)slimShop.bankAdminRole.bankQr='';
+    if(slimShop.bankAdminRole.walletQr&&slimShop.bankAdminRole.walletQr.length>15000)slimShop.bankAdminRole.walletQr='';
+    return[
+      ['Khóa cấu hình','Giá trị'],
+      ['SHOP_JSON',clean(JSON.stringify(slimShop))],
+      ['CATS_JSON',clean(JSON.stringify(CATS))],
+      ['FAVS_JSON',clean(JSON.stringify(FAVS))],
+      ['UPDATED_AT',clean(new Date().toISOString())]
+    ];
+  }
   return[['Bàn','Trạng thái','Ghi chú','Đơn mở'],...TBL.map(t=>{const o=ordOf(t);return['Bàn '+t.id,o.length?'Có đơn ('+o.length+'món)':'Trống',NOTES[t.id]||'',o.map(x=>x.n+'×'+x.q).join('; ')].map(clean)})];
 }
 async function writeTab(tab){const v=rowsOf(tab);await gs('clear_values',{spreadsheetId:SHEET.id,range:tab+'!A1:Z2000'});await gs('update_values',{spreadsheetId:SHEET.id,range:tab+'!A1',values:v})}
@@ -4052,31 +4069,67 @@ async function pullSheet(opts={}){
       if(accChanged){saveAcc();drawLogin();if(!$('#v-admin').hidden)drawAcc();drawHandoverReceivers();}
     }
   }catch(_){}
-  LOTS=L;LN=L.length;SHEET.ready=true;saveS();saveLocalState();drawGs();drawCats();drawOpts();drawMenuMgr();drawRep();if(!$('#v-shift').hidden)drawShift();if(!$('#v-fin').hidden)drawFinStats();scan('quiet');
+  try{
+    const cfgRes=await gs('get_values',{spreadsheetId:SHEET.id,range:'CauHinh!A2:B50'}),cfgRows=vals(cfgRes.payload);
+    if(cfgRows&&cfgRows.length){
+      const map={};
+      cfgRows.forEach(r=>{if(r&&r[0])map[String(r[0]).trim()]=r[1];});
+      if(map.SHOP_JSON){
+        try{
+          const parsedShop=JSON.parse(String(map.SHOP_JSON));
+          if(parsedShop&&parsedShop.name){
+            const curOw=SHOP.bankOwnerRole||emptyBank();
+            const curAd=SHOP.bankAdminRole||emptyBank();
+            const norm=normBankObj(parsedShop);
+            // Giữ ảnh QR lớn cục bộ nếu trên Sheet rút gọn
+            if(!norm.bankOwnerRole.bankQr&&curOw.bankQr)norm.bankOwnerRole.bankQr=curOw.bankQr;
+            if(!norm.bankOwnerRole.walletQr&&curOw.walletQr)norm.bankOwnerRole.walletQr=curOw.walletQr;
+            if(!norm.bankAdminRole.bankQr&&curAd.bankQr)norm.bankAdminRole.bankQr=curAd.bankQr;
+            if(!norm.bankAdminRole.walletQr&&curAd.walletQr)norm.bankAdminRole.walletQr=curAd.walletQr;
+            SHOP=norm;saveShop();applyShop();
+          }
+        }catch(_){}
+      }
+      if(map.CATS_JSON){
+        try{
+          const parsedCats=JSON.parse(String(map.CATS_JSON));
+          if(Array.isArray(parsedCats)&&parsedCats.length)CATS=parsedCats;
+        }catch(_){}
+      }
+      if(map.FAVS_JSON){
+        try{
+          const parsedFavs=JSON.parse(String(map.FAVS_JSON));
+          if(Array.isArray(parsedFavs))FAVS=parsedFavs;
+        }catch(_){}
+      }
+    }
+  }catch(_){}
+  LOTS=L;LN=L.length;SHEET.ready=true;saveS();saveLocalState();drawGs();drawCats();drawFavs();drawOpts();drawMenuMgr();drawRep();if(!$('#v-shift').hidden)drawShift();if(!$('#v-fin').hidden)drawFinStats();scan('quiet');
 }
 
 /* ===== TỰ ĐỘNG ĐỒNG BỘ 2 CHIỀU GIỮA NHIỀU THIẾT BỊ (AUTO-PULL 15S) ===== */
 let PULLING=false;
-async function safeAutoPull(){
-  if(!SHEET||!SHEET.ready||!SHEET.url||!SHEET.id)return;
-  if(PULLING||FLYING||document.hidden)return;
+async function safeAutoPull(opts={}){
+  if(!SHEET||!SHEET.url||!SHEET.id)return;
+  if(PULLING||FLYING||(!opts.force&&document.hidden))return;
   if(typeof editing!=='undefined'&&editing)return;
   const modalEl=document.getElementById('modal');
-  if(modalEl&&!modalEl.hidden)return;
+  if(modalEl&&!modalEl.hidden&&!opts.force)return;
   if(typeof DIRTY!=='undefined'&&DIRTY.size>0){
     await flush();
-    return;
+    if(DIRTY.size>0)return;
   }
   PULLING=true;
   try{
-    await pullSheet();
+    await pullSheet({force:!!opts.force});
   }catch(_){
   }finally{
     PULLING=false;
   }
 }
-setInterval(safeAutoPull,15000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)safeAutoPull();});
+setInterval(()=>safeAutoPull(),12000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)safeAutoPull({force:true});});
+window.addEventListener('focus',()=>{safeAutoPull({force:true});});
 
 function openSheet(){
   if(ROLE==='staff')return toast('Chỉ Chủ quán hoặc Quản trị viên mới liên kết được Google Sheet');
@@ -4157,10 +4210,12 @@ MB.addEventListener('click',async e=>{
   SHEET={url,id:sid,title:'Google Sheet Quán',ready:true};
   saveS();
   toast('Đang đồng bộ danh sách tài khoản từ Google Sheet…');
-  const ok=await syncAccountsFromCloud();
+  const ok=await syncAccountsFromCloud(sid);
   if(ok&&ACC.length){
+    SHEET.ready=true;saveS();
+    try{await pullSheet({force:true});}catch(_){}
     closeM();
-    toast(`Đã tải ${ACC.length} tài khoản từ Google Sheet · Bạn có thể đăng nhập ngay!`);
+    toast(`Đã tải ${ACC.length} tài khoản & đồng bộ dữ liệu từ Google Sheet · Bạn có thể đăng nhập ngay!`);
   }else{
     SHEET=prev;saveS();
     toast('Không tìm thấy tài khoản trên Sheet này hoặc sai URL/ID. Kiểm tra lại cấu hình!');
@@ -4169,29 +4224,37 @@ MB.addEventListener('click',async e=>{
 
 applyCustomTheme();
 applyShop();drawLogin();
-if(SHEET&&SHEET.url&&SHEET.id){syncAccountsFromCloud();}
 const hasSavedState=loadLocalState();
 drawShiftSelects();
-try{
-  const savedSess=JSON.parse(localStorage.getItem(LS_SESSION)||'null');
-  if(savedSess&&savedSess.user){
-    const matched=ACC.find(a=>a.user===savedSess.user);
-    if(matched){
-      CUR=matched;
-      const selEl=$('#s');
-      if(selEl&&savedSess.shift){
-        const opt=[...selEl.options].find(o=>o.value.startsWith(savedSess.shift));
-        if(opt)selEl.value=opt.value;
-      }
-      enter(matched.role);
-    }else{
-      localStorage.removeItem(LS_SESSION);
+(async()=>{
+  if(SHEET&&SHEET.url&&SHEET.id){
+    await syncAccountsFromCloud(SHEET.id);
+    if(SHEET.ready){
+      try{await pullSheet({force:true});}catch(_){}
     }
   }
-}catch(e){}
-if(!CUR){
-  drawGs();drawCats();drawFavs();drawOpts();drawOrder();drawRep();scan('first');tick();
-}
+  try{
+    const savedSess=JSON.parse(localStorage.getItem(LS_SESSION)||'null');
+    if(savedSess&&savedSess.user){
+      const matched=ACC.find(a=>a.user===savedSess.user);
+      if(matched){
+        CUR=matched;
+        const selEl=$('#s');
+        if(selEl&&savedSess.shift){
+          const opt=[...selEl.options].find(o=>o.value.startsWith(savedSess.shift));
+          if(opt)selEl.value=opt.value;
+        }
+        enter(matched.role);
+        return;
+      }else{
+        localStorage.removeItem(LS_SESSION);
+      }
+    }
+  }catch(e){}
+  if(!CUR){
+    drawGs();drawCats();drawFavs();drawOpts();drawOrder();drawRep();scan('first');tick();
+  }
+})();
 window.addEventListener('storage',e=>{
   if(e.key==='nl_acc'){
     try{
