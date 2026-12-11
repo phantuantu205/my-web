@@ -8,7 +8,7 @@
 <link rel="preconnect"href="https://fonts.gstatic.com"crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"rel="stylesheet">
 <style>
-:root{--bg:#f4f6f2;--card:#fff;--header-bg:var(--card);--pos-btn:var(--g);--pos-btn-sub:var(--lime);--pos-btn-subT:var(--limeT);--g:#4a7c58;--gt:#2f5e3e;--lime:#dce8d4;--limeT:#243329;--ink:#243228;--mut:#647369;--line:#e3e9dc;--pink:#fce5e2;--pinkT:#963f3c;--amber:#fff0d7;--amberT:#886426;--chip:#f6f8f4;--soft:#eef4e8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f4f7f2;--card:#fff;--header-bg:var(--card);--pos-btn:var(--g);--pos-btn-sub:var(--lime);--pos-btn-subT:var(--limeT);--g:#4a7c59;--gt:#2f5e3e;--lime:#dce8d5;--limeT:#243329;--ink:#243329;--mut:#647369;--line:#e3e9dc;--pink:#fce5e2;--pinkT:#963f3c;--amber:#fff0d7;--amberT:#886426;--chip:#f6f8f4;--soft:#eef4e8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111a15;--card:#1a2620;--g:#2f7a54;--gt:#a9dc86;--lime:#2d4a33;--limeT:#d6ef9e;--ink:#e6efe2;--mut:#9bab9f;--line:#2a3a31;--pink:#4a2724;--pinkT:#f2b4ae;--amber:#4a3a1c;--amberT:#f0cd8a;--chip:#22312a;--soft:#1f2c25;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#111a15;--card:#1a2620;--g:#2f7a54;--gt:#a9dc86;--lime:#2d4a33;--limeT:#d6ef9e;--ink:#e6efe2;--mut:#9bab9f;--line:#2a3a31;--pink:#4a2724;--pinkT:#f2b4ae;--amber:#4a3a1c;--amberT:#f0cd8a;--chip:#22312a;--soft:#1f2c25;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -303,7 +303,6 @@ main{padding:0 32px 24px}
             <h3 id="cur"style="font-size:22px;margin:0">Cà phê sữa</h3>
             <span class="badge"id="curTagBadge">Bán chạy</span>
           </div>
-          <button type="button"class="btn o"id="closeMenuPanel"style="height:32px;padding:0 10px;font-size:12px;border-radius:8px">Đóng menu</button>
         </div>
         <div id="opts"></div>
       </div>
@@ -1239,12 +1238,16 @@ function drawTables(){
 $('#cats').onclick=e=>{
   const b=e.target.closest('.cat');if(!b)return;
   const k=+b.dataset.k;
+  if(cat===k){
+    cat=-1;
+    drawCats();drawOpts();
+    return;
+  }
   cat=k;
   const sorted=sortMenuByPriority(MENU.filter(x=>x.c===cat));
   if(sorted.length)cfg.name=sorted[0].n;
   drawCats();drawOpts();
 };
-if($('#closeMenuPanel'))$('#closeMenuPanel').onclick=()=>{cat=-1;drawCats();drawOpts()};
 $('#opts').onclick=e=>{
   if(e.target.closest('#quickAddDishInCat')){openDishEditorModal(-1);return;}
   const edBtn=e.target.closest('[data-editdish]');
@@ -3405,12 +3408,12 @@ const ROLEN={owner:'Chủ quán',staff:'Nhân viên',admin:'Quản trị viên'}
 /* ===== TÙY CHỈNH MÀU SẮC GIAO DIỆN CHỦ QUÁN ===== */
 const THEME_LS = 'nl_theme_cfg_v1';
 const DEFAULT_THEME = {
-  bg: '#f4f6f2',
+  bg: '#f4f7f2',
   header: '#ffffff',
-  posBtn: '#4a7c58',
-  posSubBtn: '#dce8d4',
+  posBtn: '#4a7c59',
+  posSubBtn: '#dce8d5',
   card: '#ffffff',
-  ink: '#243228'
+  ink: '#243329'
 };
 let THEME_CFG = { ...DEFAULT_THEME };
 try {
@@ -3476,10 +3479,10 @@ function saveCustomTheme() {
 }
 
 const THEME_PRESETS = [
-  { name: 'Xanh Sage Figma (Mặc định)', cfg: { ...DEFAULT_THEME } },
+  { name: 'Matcha & Kem Sữa (Mặc định)', cfg: { ...DEFAULT_THEME } },
+  { name: 'Xanh Sage Figma', cfg: { bg: '#f4f6f2', header: '#ffffff', posBtn: '#4a7c58', posSubBtn: '#dce8d4', card: '#ffffff', ink: '#243228' } },
   { name: 'Xanh Đen Hiện Đại', cfg: { bg: '#0b1120', header: '#111827', posBtn: '#2563eb', posSubBtn: '#1e3a8a', card: '#162033', ink: '#f1f5f9' } },
-  { name: 'Nâu Cà Phê Rang', cfg: { bg: '#faf6f2', header: '#fffcf9', posBtn: '#6f4e37', posSubBtn: '#eddcd2', card: '#ffffff', ink: '#2c1e16' } },
-  { name: 'Matcha & Kem Sữa', cfg: { bg: '#f4f7f2', header: '#ffffff', posBtn: '#4a7c59', posSubBtn: '#dce8d5', card: '#ffffff', ink: '#243329' } }
+  { name: 'Nâu Cà Phê Rang', cfg: { bg: '#faf6f2', header: '#fffcf9', posBtn: '#6f4e37', posSubBtn: '#eddcd2', card: '#ffffff', ink: '#2c1e16' } }
 ];
 
 function themeCustomizerHtml() {
@@ -4402,7 +4405,7 @@ MB.addEventListener('click',async e=>{
 });
 
 // Khởi tạo trạng thái sạch hoàn toàn ở lần mở đầu tiên của phiên bản mới
-const FRESH_RESET_KEY='nl_clean_slate_v3_3_3_5';
+const FRESH_RESET_KEY='nl_clean_slate_v3_3_3_5_3';
 try{
   if(!localStorage.getItem(FRESH_RESET_KEY)){
     [
