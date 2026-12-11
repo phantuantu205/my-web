@@ -266,6 +266,7 @@ main{padding:0 32px 24px}
       <select id="s"></select></div>
     <button class="primary"id="go">ĐĂNG NHẬP VÀO HỆ THỐNG</button>
     <div id="setup"style="text-align:center;margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="outline"id="firstbtn"style="height:44px;font-size:14px;padding:0 16px">Tạo tài khoản quản trị viên đầu tiên</button><button class="outline"id="loginCloudBtn"type="button"style="height:44px;font-size:14px;padding:0 16px">Kết nối Google Sheet (Máy mới)</button></div>
+    <div style="text-align:center;margin-top:10px"><button type="button"id="loginResetBtn"style="height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--pinkT);color:var(--pinkT);background:var(--pink);font-weight:600;font-size:12.5px">Reset trang web (Xóa toàn bộ dữ liệu cục bộ)</button></div>
     <div class="hint">Hướng dẫn thao tác nhanh · <button type="button"id="loginDonateBtn"style="color:var(--gt);font-weight:600;text-decoration:underline">Quyên góp cho Quản trị viên</button></div>
   </div></div>
 </section>
@@ -4015,7 +4016,7 @@ function drawGs(){
 function openNote(){openM(`<h3>Ghi chú cho Bàn ${curT}</h3><input id="nt"maxlength="120"value="${esc(NOTES[curT]||'')}"placeholder="Ví dụ: Ít ngọt, mang ra cùng lúc…"><div class="acts"><button class="btn"id="mc">Hủy</button><button class="btn r"id="ntx">Xóa ghi chú</button><button class="btn d"id="nts">Lưu</button></div>`);$('#nt').focus()}
 function showNote(){const n=NOTES[curT]||'',b=$('#notebox');b.hidden=!n;b.textContent='Ghi chú: '+n;$('#memotxt').textContent=n||'Chưa có ghi chú'}
 let LAST_MUTATION_AT=0;
-const touch=(...t)=>{LAST_MUTATION_AT=Date.now();saveLocalState();if(SHEET&&SHEET.ready){t.forEach(x=>DIRTY.add(x));saveDirty();drawGs();clearTimeout(FT);FT=setTimeout(()=>flush(true),40)}};
+const touch=(...t)=>{LAST_MUTATION_AT=Date.now();saveLocalState();if(SHEET&&SHEET.ready){t.forEach(x=>DIRTY.add(x));saveDirty();drawGs();clearTimeout(FT);FT=setTimeout(()=>flush(true),10)}};
 
 const GS_CODE=`const TABS = ['Kho','DonHang','NhapKho','BaoCao','BaoCaoTaiChinh','ThucDon','Ban','TaiKhoan','CaLamViec','CauHinh'];
 const ADMIN_EMAIL = 'admin@yourdomain.com';
@@ -4590,13 +4591,89 @@ async function pullSheet(opts={}){
   LOTS=L;LN=Math.max(LN,L.length);SHEET.ready=true;saveS();saveLocalState();drawGs();drawCats();drawFavs();drawOpts();drawOrder();drawMenuMgr();drawRep();drawFinStats();if(!$('#v-shift').hidden)drawShift();scan('quiet');
 }
 
-/* ===== TỰ ĐỘNG ĐỒNG BỘ 2 CHIỀU SIÊU TỐC (< 1 GIÂY) ===== */
-let PULLING=false;
+/* ===== TỰ ĐỘNG ĐỒNG BỘ 2 CHIỀU TRONG 1 GIÂY (MÁY 1 BẤM MÓN -> MÁY 2 NHẬN NGAY) ===== */
+let PULLING=false,FULL_PULL_TICK=0;
+async function pullPosFast(){
+  if(!SHEET||!SHEET.url||!SHEET.id)return;
+  const [banRes,khoRes]=await Promise.all([
+    gs('get_values',{spreadsheetId:SHEET.id,range:'Ban!A2:E200'}).catch(()=>({payload:null})),
+    gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A2:K500'}).catch(()=>({payload:null}))
+  ]);
+  let changed=false;
+  const banRows=vals(banRes.payload);
+  if(banRows&&banRows.length){
+    const T2=[],N2={};
+    banRows.forEach(x=>{
+      const lbl=String(x[0]||'').trim();
+      if(!lbl||lbl.toLowerCase()==='bàn')return;
+      const mId=lbl.match(/(\d+)/);
+      let id=mId?+mId[1]:0;
+      let ordArr=[];
+      let noteTxt=String(x[2]||'').trim();
+      if(x[4]){
+        try{
+          const parsed=JSON.parse(String(x[4]));
+          if(parsed&&typeof parsed==='object'){
+            if(+parsed.id>0)id=+parsed.id;
+            if(Array.isArray(parsed.order))ordArr=parsed.order.map(it=>({
+              n:String(it.n||''),
+              p:+it.p||0,
+              o:String(it.o||''),
+              q:Math.max(1,+it.q||1),
+              r:(it.r&&typeof it.r==='object')?it.r:{}
+            })).filter(it=>it.n);
+            if(typeof parsed.note==='string')noteTxt=parsed.note;
+          }
+        }catch(_){}
+      }
+      if(id>0){
+        T2.push({id,order:ordArr});
+        if(noteTxt)N2[id]=noteTxt;
+      }
+    });
+    if(T2.length){
+      const oldSnap=JSON.stringify({t:TBL.map(t=>({id:t.id,order:ordOf(t)})),n:NOTES});
+      const newSnap=JSON.stringify({t:T2,n:N2});
+      if(oldSnap!==newSnap){
+        TBL=T2;
+        NOTES=N2;
+        const curObj=tb(curT)||TBL[0];
+        curT=curObj.id;
+        order=curObj.order;
+        changed=true;
+      }
+    }
+  }
+  const rows=vals(khoRes.payload);
+  if(rows&&rows.length){
+    const byN={};Object.entries(GRP).forEach(([k,v])=>byN[v.n.toLowerCase()]=k);
+    const L=[];
+    rows.forEach((x,i)=>{
+      const code=String(x[0]||'').trim(),gn=String(x[2]||'').trim();
+      if(!code||!gn||code==='__DANH_MUC_NL__')return;
+      let g=String(x[1]||'').trim();if(!GRP[g])g=byN[gn.toLowerCase()];
+      if(!g)return;
+      const v=+x[3]||0,d=String(x[5]||'').slice(0,10)||addDays(30),c=+x[7]||GRP[g].cost||0,mx=Math.max(+x[8]||v,v,1),impDt=String(x[9]||'').slice(0,10),lid=String(x[10]||'').trim()||('l'+(i+1));
+      L.push({id:lid,g,code,v,max:mx,d,cost:c,importDate:impDt});
+    });
+    if(L.length&&JSON.stringify(LOTS)!==JSON.stringify(L)){
+      LOTS=L;LN=Math.max(LN,L.length);
+      changed=true;
+    }
+  }
+  if(changed){
+    saveLocalState();
+    drawOrder();
+    drawCats();
+    drawOpts();
+    scan('quiet');
+  }
+}
 async function safeAutoPull(opts={}){
   if(!CUR||!SERVER_TOKEN)return;
   if(!SHEET||!SHEET.url||!SHEET.id)return;
   if(PULLING||FLYING||(!opts.force&&document.hidden))return;
-  if(!opts.force&&(Date.now()-LAST_MUTATION_AT<750))return;
+  if(!opts.force&&(Date.now()-LAST_MUTATION_AT<450))return;
   if(typeof editing!=='undefined'&&editing)return;
   const modalEl=document.getElementById('modal');
   if(modalEl&&!modalEl.hidden&&!opts.force)return;
@@ -4608,13 +4685,18 @@ async function safeAutoPull(opts={}){
   PULLING=true;
   try{
     if(!opts.force&&(DIRTY.size>0||LAST_MUTATION_AT!==mutSnapshot))return;
-    await pullSheet({force:!!opts.force});
+    FULL_PULL_TICK++;
+    if(!opts.force&&CUR_VIEW==='pos'&&(FULL_PULL_TICK%6!==0)){
+      await pullPosFast();
+    }else{
+      await pullSheet({force:!!opts.force});
+    }
   }catch(_){
   }finally{
     PULLING=false;
   }
 }
-setInterval(()=>safeAutoPull(),700);
+setInterval(()=>safeAutoPull(),500);
 window.addEventListener('beforeunload',()=>{if(SHEET&&SHEET.ready&&DIRTY.size)flush();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)safeAutoPull({force:DIRTY.size===0&&(Date.now()-LAST_MUTATION_AT>=1500)});});
 window.addEventListener('focus',()=>{safeAutoPull({force:DIRTY.size===0&&(Date.now()-LAST_MUTATION_AT>=1500)});});
@@ -4811,6 +4893,31 @@ window.addEventListener('storage',e=>{
       const s=JSON.parse(e.newValue||'[]');
       if(Array.isArray(s)&&s.length){const cs=cleanShiftList(s);if(cs.length){SHIFTS=cs;drawShiftSelects(SH);drawHandoverReceivers();if($('#shlist'))drawShiftsMgr();if(!$('#v-shift').hidden)drawShift();}}
     }catch(_){}
+  }else if(e.key===LS_STATE&&e.newValue&&CUR){
+    if(loadLocalState()){
+      drawCats();drawFavs();drawOpts();drawOrder();drawKho();
+    }
+  }
+});
+
+// Nút Reset toàn bộ dữ liệu cục bộ ở giao diện đăng nhập
+if($('#loginResetBtn'))$('#loginResetBtn').onclick=()=>{
+  openM(`<h3>Reset trang web &amp; Xóa dữ liệu cục bộ</h3>
+  <p class="muted"style="line-height:1.5">Thao tác này sẽ xóa sạch toàn bộ dữ liệu lưu tạm trên trình duyệt của máy này (tài khoản lưu đệm, đơn hàng tạm, cấu hình Google Sheet, giao diện và phiên làm việc) để đưa trang web về trạng thái ban đầu.</p>
+  <div class="alert"style="margin:12px 0;padding:10px 14px;font-size:13px"><b style="font-size:14px">Lưu ý quan trọng</b><span>Dữ liệu đã đồng bộ lên file Google Sheet trên đám mây sẽ không bị xóa. Bạn có thể kết nối lại Google Sheet sau khi reset.</span></div>
+  <div class="acts">
+    <button type="button"class="btn"id="mc">Hủy</button>
+    <button type="button"class="btn r"id="confirmFullResetBtn">Xác nhận xóa &amp; Tải lại trang</button>
+  </div>`);
+};
+MB.addEventListener('click',e=>{
+  if(e.target.closest('#confirmFullResetBtn')){
+    try{
+      localStorage.clear();
+      sessionStorage.clear();
+    }catch(_){}
+    toast('Đã xóa toàn bộ dữ liệu cục bộ · đang tải lại trang…');
+    setTimeout(()=>location.reload(),300);
   }
 });
 
