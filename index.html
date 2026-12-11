@@ -8,7 +8,7 @@
 <link rel="preconnect"href="https://fonts.gstatic.com"crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"rel="stylesheet">
 <style>
-:root{--bg:#f4f7f2;--card:#fff;--header-bg:var(--card);--pos-btn:var(--g);--pos-btn-sub:var(--lime);--pos-btn-subT:var(--limeT);--g:#4a7c59;--gt:#2f5e3e;--lime:#dce8d5;--limeT:#243329;--ink:#243329;--mut:#647369;--line:#e3e9dc;--pink:#fce5e2;--pinkT:#963f3c;--amber:#fff0d7;--amberT:#886426;--chip:#f6f8f4;--soft:#eef4e8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f5f7fa;--card:#cbbebe;--header-bg:#e8f0f6;--pos-btn:#35608c;--pos-btn-sub:#d8af97;--pos-btn-subT:#2c1e16;--g:#35608c;--gt:#35608c;--lime:#d8af97;--limeT:#2c1e16;--ink:#2c1e16;--mut:#647369;--line:#e3e9dc;--pink:#fce5e2;--pinkT:#963f3c;--amber:#fff0d7;--amberT:#886426;--chip:#f6f8f4;--soft:#eef4e8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111a15;--card:#1a2620;--g:#2f7a54;--gt:#a9dc86;--lime:#2d4a33;--limeT:#d6ef9e;--ink:#e6efe2;--mut:#9bab9f;--line:#2a3a31;--pink:#4a2724;--pinkT:#f2b4ae;--amber:#4a3a1c;--amberT:#f0cd8a;--chip:#22312a;--soft:#1f2c25;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#111a15;--card:#1a2620;--g:#2f7a54;--gt:#a9dc86;--lime:#2d4a33;--limeT:#d6ef9e;--ink:#e6efe2;--mut:#9bab9f;--line:#2a3a31;--pink:#4a2724;--pinkT:#f2b4ae;--amber:#4a3a1c;--amberT:#f0cd8a;--chip:#22312a;--soft:#1f2c25;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -20,10 +20,10 @@ button{cursor:pointer;border:0;background:none}
 #app{display:block;min-height:100vh}
 /* login */
 #login{display:grid;grid-template-columns:45fr 55fr;min-height:100vh}
-.brand{background:#286548;color:#fff;padding:54px 64px;display:flex;flex-direction:column}
+.brand{background:var(--pos-btn);color:#fff;padding:54px 64px;display:flex;flex-direction:column}
 .brand .logo{font-size:28px;font-weight:600}
 .brand small{display:block;font-size:10px;font-weight:500;letter-spacing:.9px;color:#e3e9dc;margin-top:6px}
-.brand .acc{width:42px;height:3px;background:#d6ef9e;border-radius:1px;margin:62px 0 30px}
+.brand .acc{width:42px;height:3px;background:var(--pos-btn-sub);border-radius:1px;margin:62px 0 30px}
 .brand h1{font-size:44px;line-height:1.22;font-weight:600;margin:0 0 26px}
 .brand p{color:#e3e9dc;font-size:17px;margin:0}
 .brand svg{width:min(400px,100%);margin:auto;display:block;padding:40px 0}
@@ -145,7 +145,7 @@ main{padding:0 32px 24px}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--g);color:#fff;padding:14px 22px;border-radius:12px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:30;max-width:90vw;text-align:center}
 .out{height:40px;padding:0 14px;border:1px solid var(--line);border-radius:12px;font-weight:600;font-size:13px;color:var(--pinkT);background:var(--card)}
 .out.hw-on{color:var(--limeT);border-color:var(--g);background:var(--lime)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:24px}.stat{background:var(--card);border-radius:16px;padding:18px 24px;display:flex;flex-direction:column;gap:6px}.stat span{font-size:11px;font-weight:600;color:var(--mut)}.stat b{font-size:28px;color:var(--gt)}.stat small{font-size:12px;color:var(--mut)}.stat.dk{background:#286548}.stat.dk span{color:#d6ef9e}.stat.dk b,.stat.dk small{color:#fff}.stat.am{background:var(--amber)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:24px}.stat{background:var(--card);border-radius:16px;padding:18px 24px;display:flex;flex-direction:column;gap:6px}.stat span{font-size:11px;font-weight:600;color:var(--mut)}.stat b{font-size:28px;color:var(--gt)}.stat small{font-size:12px;color:var(--mut)}.stat.dk{background:var(--pos-btn)}.stat.dk span{color:var(--pos-btn-sub)}.stat.dk b,.stat.dk small{color:#fff}.stat.am{background:var(--amber)}
 .two{display:grid;grid-template-columns:1.46fr 1fr;gap:24px}
 .tr.rc{grid-template-columns:2fr 1fr 1.3fr;min-width:0;border-radius:0;background:none;border-bottom:1px solid var(--line);margin:0;padding:12px 16px}.tr.th.rc{background:var(--bg);border:0;border-radius:8px;height:38px;padding:0 16px;margin-bottom:4px}.rc em{font-style:normal;color:var(--amberT);font-weight:600}
 .hv{width:96px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 8px;outline:0}.hv:focus{border-color:var(--g)}
@@ -3408,12 +3408,12 @@ const ROLEN={owner:'Chủ quán',staff:'Nhân viên',admin:'Quản trị viên'}
 /* ===== TÙY CHỈNH MÀU SẮC GIAO DIỆN CHỦ QUÁN ===== */
 const THEME_LS = 'nl_theme_cfg_v1';
 const DEFAULT_THEME = {
-  bg: '#f4f7f2',
-  header: '#ffffff',
-  posBtn: '#4a7c59',
-  posSubBtn: '#dce8d5',
-  card: '#ffffff',
-  ink: '#243329'
+  bg: '#f5f7fa',
+  header: '#e8f0f6',
+  posBtn: '#35608c',
+  posSubBtn: '#d8af97',
+  card: '#cbbebe',
+  ink: '#2c1e16'
 };
 let THEME_CFG = { ...DEFAULT_THEME };
 try {
@@ -3479,7 +3479,7 @@ function saveCustomTheme() {
 }
 
 const THEME_PRESETS = [
-  { name: 'Matcha & Kem Sữa (Mặc định)', cfg: { ...DEFAULT_THEME } },
+  { name: 'Xanh Thép & Kem Nâu (Mặc định)', cfg: { ...DEFAULT_THEME } },
   { name: 'Xanh Sage Figma', cfg: { bg: '#f4f6f2', header: '#ffffff', posBtn: '#4a7c58', posSubBtn: '#dce8d4', card: '#ffffff', ink: '#243228' } },
   { name: 'Xanh Đen Hiện Đại', cfg: { bg: '#0b1120', header: '#111827', posBtn: '#2563eb', posSubBtn: '#1e3a8a', card: '#162033', ink: '#f1f5f9' } },
   { name: 'Nâu Cà Phê Rang', cfg: { bg: '#faf6f2', header: '#fffcf9', posBtn: '#6f4e37', posSubBtn: '#eddcd2', card: '#ffffff', ink: '#2c1e16' } }
@@ -4405,7 +4405,7 @@ MB.addEventListener('click',async e=>{
 });
 
 // Khởi tạo trạng thái sạch hoàn toàn ở lần mở đầu tiên của phiên bản mới
-const FRESH_RESET_KEY='nl_clean_slate_v3_3_3_5_3';
+const FRESH_RESET_KEY='nl_clean_slate_v3_3_3_5_3_3';
 try{
   if(!localStorage.getItem(FRESH_RESET_KEY)){
     [
