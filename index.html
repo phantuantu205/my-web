@@ -339,9 +339,9 @@ main{padding:0 32px 24px}
           <button type="button"class="btn g"id="ownerDishMediaBtn"style="margin-top:16px;width:100%">Quản lý ảnh, nhãn &amp; mô tả món</button>
         </div>
         <div class="card">
-          <h3 style="font-size:19px">Chỉnh sửa giá size S, M, L</h3>
+          <h3 style="font-size:19px">Chỉnh sửa giá bán món (Size S, M, L / Theo phần)</h3>
           
-          <button type="button"class="btn o"id="ownerPriceBtn"style="margin-top:16px;width:100%">Chỉnh sửa giá size S, M, L</button>
+          <button type="button"class="btn o"id="ownerPriceBtn"style="margin-top:16px;width:100%">Chỉnh sửa giá bán món</button>
         </div>
       </div>
       <div class="card">
@@ -541,7 +541,7 @@ function lack(g){const a=avail(g),exp=LOTS.some(l=>l.g===g&&l.v>0&&dleft(l.d)<0)
 /* ===== thực đơn (trạng thái trống hoàn toàn) ===== */
 let CATS=[];
 let SZ=[['S',-5000],['M',0],['L',5000]];const SG=['0%','50%','100%'],IC=['Ít đá','Vừa đá','Nhiều đá'];
-const dishPrice=(d,z)=>{if(!d)return 0;if(Array.isArray(d.prices)&&d.prices[z]!==undefined&&d.prices[z]!==null&&d.prices[z]!=='')return +d.prices[z];return (+d.p||0)+SZ[z][1]};
+const dishPrice=(d,z)=>{if(!d)return 0;if(d.noSize)return +d.p||0;if(Array.isArray(d.prices)&&d.prices[z]!==undefined&&d.prices[z]!==null&&d.prices[z]!=='')return +d.prices[z];return (+d.p||0)+SZ[z][1]};
 let TP=[['Không topping',0,{}]],FZ=[.8,1,1.25];
 let FAVS=[];
 let MENU=[];
@@ -594,25 +594,41 @@ function dishStockStatus(m){
     const names=missing.length?missing.join(', '):limiting.map(x=>x.name).join(', ');
     return{level:'bad',cups:0,label:'Hết NL: '+names,detail:'Thiếu '+names};
   }
+  const uWord=m&&m.noSize?(m.unitLabel||'phần'):'ly M';
+  const uShort=m&&m.noSize?(m.unitLabel||'phần'):'ly';
   if(minCups<=10){
     const lim=limiting[0];
-    return{level:'warn',cups:minCups,label:`Sắp hết · còn ${minCups} ly (${lim.name})`,detail:`Còn pha được tối đa ${minCups} ly M (${lim.name}: ${fmtQ(lim.g,lim.av)})`};
+    return{level:'warn',cups:minCups,label:`Sắp hết · còn ${minCups} ${uShort} (${lim.name})`,detail:`Còn phục vụ được tối đa ${minCups} ${uWord} (${lim.name}: ${fmtQ(lim.g,lim.av)})`};
   }
-  return{level:'ok',cups:minCups,label:`Đủ NL · ~${minCups} ly`,detail:`Nguyên liệu dồi dào (tối đa ~${minCups} ly M)`};
+  return{level:'ok',cups:minCups,label:`Đủ NL · ~${minCups} ${uShort}`,detail:`Nguyên liệu dồi dào (tối đa ~${minCups} ${uWord})`};
 }
 function comboSummary(d){
   if(!d||d.tag!=='combo'||!Array.isArray(d.comboSlots)||!d.comboSlots.length)return '';
   const picked=d.comboSlots.map((sl,idx)=>{
     const opts=Array.isArray(sl.items)?sl.items:[];
     const selIdx=(cfg.combo&&typeof cfg.combo[idx]==='number'&&opts[cfg.combo[idx]])?cfg.combo[idx]:0;
-    return opts[selIdx]?`${sl.label||'Món '+(idx+1)}: ${opts[selIdx]}`:'';
+    const sub=opts[selIdx]?MENU.find(x=>x.n===opts[selIdx]):null;
+    const subTag=sub&&sub.noSize?` (${sub.unitLabel||'phần'})`:'';
+    return opts[selIdx]?`${sl.label||'Món '+(idx+1)}: ${opts[selIdx]}${subTag}`:'';
   }).filter(Boolean);
-  return picked.length?`[${picked.join(' + ')}] · `:'';
+  return picked.length?`Combo [${picked.join(' + ')}]`:'';
 }
-const desc=()=>{const d=curDish();return `${comboSummary(d)}${SZ[cfg.z][0]} · ${SG[cfg.g]} đường · ${IC[cfg.i]} · ${TP[cfg.t][0]}`;};
+const desc=()=>{
+  const d=curDish();
+  if(!d)return '';
+  const cSum=comboSummary(d);
+  if(d.noSize){
+    const parts=[cSum,`${d.unitLabel||'Phần'} chuẩn`];
+    if(cfg.t>0&&TP[cfg.t])parts.push(TP[cfg.t][0]);
+    return parts.filter(Boolean).join(' · ');
+  }
+  const base=`${SZ[cfg.z][0]} · ${SG[cfg.g]} đường · ${IC[cfg.i]} · ${TP[cfg.t][0]}`;
+  return cSum?`${cSum} · ${base}`:base;
+};
 function need(n,z,t,comboPicks){
   const d=MENU.find(x=>x.n===n),r={};
-  for(const[g,v]of Object.entries(d?d.r:{ly:1}))r[g]=GRP[g]&&GRP[g].u==='cái'?v:Math.round(v*FZ[z]);
+  const zMult=(d&&d.noSize)?1:FZ[z];
+  for(const[g,v]of Object.entries(d?d.r:{ly:1}))r[g]=(GRP[g]&&GRP[g].u==='cái'||(d&&d.noSize))?v:Math.round(v*zMult);
   if(d&&d.tag==='combo'&&Array.isArray(d.comboSlots)){
     d.comboSlots.forEach((sl,idx)=>{
       const opts=Array.isArray(sl.items)?sl.items:[];
@@ -620,8 +636,9 @@ function need(n,z,t,comboPicks){
       const subName=opts[pickIdx]||opts[0];
       const subDish=subName?MENU.find(m=>m.n===subName):null;
       if(subDish&&subDish.r){
+        const subMult=subDish.noSize?1:FZ[z];
         for(const[g,v]of Object.entries(subDish.r)){
-          const amt=GRP[g]&&GRP[g].u==='cái'?v:Math.round(v*FZ[z]);
+          const amt=(GRP[g]&&GRP[g].u==='cái'||subDish.noSize)?v:Math.round(v*subMult);
           r[g]=(r[g]||0)+amt;
         }
       }
@@ -1089,12 +1106,18 @@ function drawMenuMgr(){
       const tInfo=TAG_META[m.tag||'normal']||TAG_META.normal;
       const catName=CATS[m.c]?CATS[m.c][1]:'';
       const st=dishStockStatus(m);
+      const comboDetail=(m.tag==='combo'&&Array.isArray(m.comboSlots)&&m.comboSlots.length)
+        ?'<div style="margin-top:3px;font-size:11px;color:var(--gt);font-weight:600">Gồm: '+m.comboSlots.map(sl=>`${esc(sl.label||'Thành phần')} (${(sl.items||[]).map(x=>esc(x)).join(' / ')})`).join(' + ')+'</div>'
+        :'';
+      const priceCol=m.noSize
+        ?`<span style="font-weight:600;font-size:13px">Theo ${esc(m.unitLabel||'phần')}: <b>${money(dishPrice(m,1))}</b></span>`
+        :`<span style="font-weight:600;font-size:13px">S: ${money(dishPrice(m,0))} · M: ${money(dishPrice(m,1))} · L: ${money(dishPrice(m,2))}</span>`;
       return `<div class="tr"style="grid-template-columns:64px 2fr 1.1fr 1.4fr 1.7fr 1.3fr;min-width:720px;background:var(--bg);padding:10px 14px">
         <span><div style="width:48px;height:48px;border-radius:8px;overflow:hidden;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--mut)">${m.img?`<img src="${m.img}"style="width:100%;height:100%;object-fit:cover"alt="">`:'Chưa ảnh'}</div></span>
-        <span style="display:flex;flex-direction:column;gap:3px"><b style="font-size:15px">${esc(m.n)}</b><small style="color:var(--mut);font-size:12px;line-height:1.35">${esc(catName)}${m.desc?' · '+esc(m.desc):''}</small></span>
+        <span style="display:flex;flex-direction:column;gap:3px"><b style="font-size:15px">${esc(m.n)}</b><small style="color:var(--mut);font-size:12px;line-height:1.35">${esc(catName)} · ${m.noSize?'Bán theo '+esc(m.unitLabel||'phần'):'Đồ uống (Size S/M/L)'}${m.desc?' · '+esc(m.desc):''}</small>${comboDetail}</span>
         <span><span class="badge"style="padding:5px 12px;font-size:12px;background:${m.tag==='bestseller'?'var(--pink)':m.tag==='combo'?'var(--amber)':'var(--lime)'};color:${m.tag==='bestseller'?'var(--pinkT)':m.tag==='combo'?'var(--amberT)':'var(--limeT)'}">${tInfo.label}</span></span>
         <span><span class="dish-stock-badge ${st.level}"style="margin-top:0">${esc(st.label)}</span></span>
-        <span style="font-weight:600;font-size:13px">S: ${money(dishPrice(m,0))} · M: ${money(dishPrice(m,1))} · L: ${money(dishPrice(m,2))}</span>
+        ${priceCol}
         <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button"class="btn o"data-mgr-edit="${idx}"style="height:34px;padding:0 12px;font-size:12px">Sửa món / Ảnh</button></span>
       </div>`;
     }).join('')}
@@ -1197,31 +1220,42 @@ function drawOpts(){
   }).join('')}</div>`:'<div class="muted"style="margin:10px 0">Danh mục này chưa có món nào. Bấm “+ Thêm món” để tạo món mới.</div>';
 
   const curSt=dishStockStatus(d);
+  const uShort=d.noSize?(d.unitLabel||'phần'):'ly';
   const recBreakdown=Object.entries(effectiveRecipe(d)).map(([g,req])=>{
     const av=avail(g),cups=req>0?Math.floor(av/req):999;
     const color=cups<=0?'var(--pinkT)':cups<=10?'var(--amberT)':'var(--gt)';
-    return `<span style="color:${color};font-weight:600">${esc(GRP[g]?.n||g)}</span>: còn ${fmtQ(g,av)} (${cups} ly)`;
+    return `<span style="color:${color};font-weight:600">${esc(GRP[g]?.n||g)}</span>: còn ${fmtQ(g,av)} (${cups} ${esc(uShort)})`;
   }).join(' · ');
+  const comboIncludedBox=(d.tag==='combo'&&Array.isArray(d.comboSlots)&&d.comboSlots.length)?`<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--amber);color:var(--amberT);font-size:11.5px;line-height:1.45"><b>Thành phần Combo (${d.comboSlots.length} món):</b> ${d.comboSlots.map((sl,idx)=>{const opts=Array.isArray(sl.items)?sl.items:[];const selIdx=(cfg.combo&&typeof cfg.combo[idx]==='number'&&opts[cfg.combo[idx]])?cfg.combo[idx]:0;return `${esc(sl.label||'Món '+(idx+1))}: <u>${esc(opts[selIdx]||'Chưa chọn')}</u>`;}).join(' + ')}</div>`:'';
   const heroPreview=(d.n&&d.n!=='Chưa có món')?`<div class="dish-hero">
     <div class="dish-hero-img" ${d.img?`data-zoomdish="${MENU.indexOf(d)}"title="Bấm để xem ảnh lớn"`:''}>${d.img?`<img src="${d.img}"alt="${esc(d.n)}">`:'<span style="font-size:11px;opacity:.55">Chưa ảnh</span>'}</div>
     <div>
-      <div style="font-weight:700;font-size:15px">${esc(d.n)} · <span style="color:var(--gt)">${money(dishPrice(d,cfg.z))}</span></div>
+      <div style="font-weight:700;font-size:15px">${esc(d.n)} · <span style="color:var(--gt)">${money(dishPrice(d,cfg.z))}</span>${d.noSize?` <span style="font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--lime);color:var(--limeT)">Bán theo ${esc(d.unitLabel||'phần')}</span>`:''}</div>
       ${d.desc?`<div class="muted"style="font-size:12px;margin-top:4px;line-height:1.45">${esc(d.desc)}</div>`:''}
+      ${comboIncludedBox}
       ${recBreakdown?`<div style="font-size:11px;margin-top:6px;line-height:1.45;background:var(--card);padding:5px 8px;border-radius:8px;border:1px solid var(--line)">Định lượng tồn: ${recBreakdown}</div>`:''}
     </div>
   </div>`:'';
 
   if(!Array.isArray(cfg.combo))cfg.combo=[];
-  const comboSlotsHtml=(d.tag==='combo'&&Array.isArray(d.comboSlots)&&d.comboSlots.length)?d.comboSlots.map((sl,sIdx)=>{
+  const comboSlotsHtml=(d.tag==='combo'&&Array.isArray(d.comboSlots)&&d.comboSlots.length)?`<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)"><div style="font-size:12px;font-weight:700;color:var(--gt);margin-bottom:4px">TÙY CHỌN MÓN TRONG COMBO</div>`+d.comboSlots.map((sl,sIdx)=>{
     const opts=Array.isArray(sl.items)?sl.items:[];
     if(!opts.length)return '';
     if(typeof cfg.combo[sIdx]!=='number'||cfg.combo[sIdx]>=opts.length)cfg.combo[sIdx]=0;
-    return `<h4>${esc(sl.label||('Tùy chọn combo '+(sIdx+1)))}</h4><div class="row t dishes">${opts.map((optName,oIdx)=>`<button type="button"class="chip ${cfg.combo[sIdx]===oIdx?'on':''}"data-cslot="${sIdx}"data-copt="${oIdx}">${esc(optName)}</button>`).join('')}</div>`;
-  }).join(''):'';
+    return `<h4 style="margin-top:8px">${esc(sl.label||('Món '+(sIdx+1)))} <small class="muted"style="font-weight:400">(chọn 1 trong ${opts.length} món)</small></h4><div class="row t dishes">${opts.map((optName,oIdx)=>{
+      const subM=MENU.find(x=>x.n===optName);
+      const uTag=subM&&subM.noSize?` (${subM.unitLabel||'phần'})`:'';
+      return `<button type="button"class="chip ${cfg.combo[sIdx]===oIdx?'on':''}"data-cslot="${sIdx}"data-copt="${oIdx}">${esc(optName)}${esc(uTag)}</button>`;
+    }).join('')}</div>`;
+  }).join('')+'</div>':'';
+  const sizeSugarIceHtml=d.noSize
+    ?`<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;color:var(--gt)"><b>Món bán theo ${esc(d.unitLabel||'phần')} (Không áp dụng Size S/M/L, Đường, Đá)</b> · Định lượng trừ kho cố định theo từng ${esc(d.unitLabel||'phần')}.</div>`
+    :(g('Size',SZ,'z',(x,k)=>`${x[0]} · ${dishPrice(d,k)/1000}k`)+g('Đường',SG,'g',x=>x)+g('Đá',IC,'i',x=>x));
   $('#opts').innerHTML=ownerQuickBar+menuCardsHtml+heroPreview+
    (bl.length?`<div class="alert"style="margin:12px 0 0;padding:8px 14px;font-size:13px"><b style="font-size:14px">Món đang khóa</b>${bl.map(x=>GRP[x]?GRP[x].n:x).join(', ')} đang báo đỏ. Nhập lô mới để bán tiếp.</div>`:(curSt.level==='warn'?`<div style="background:var(--amber);color:var(--amberT);border-radius:12px;margin:12px 0 0;padding:8px 14px;font-size:13px"><b style="display:block;font-size:14px">Cảnh báo sắp hết nguyên liệu</b>${esc(curSt.detail)}. Cần báo kho chuẩn bị nhập thêm.</div>`:''))+
    comboSlotsHtml+
-   g('Size',SZ,'z',(x,k)=>`${x[0]} · ${dishPrice(d,k)/1000}k`)+g('Đường',SG,'g',x=>x)+g('Đá',IC,'i',x=>x)+g('Topping',TP,'t',x=>x[1]?`${esc(x[0])} +${x[1]/1000}k`:esc(x[0])+(cfg.t===0?' ':''));
+   sizeSugarIceHtml+
+   g('Topping / Thêm kèm',TP,'t',x=>x[1]?`${esc(x[0])} +${x[1]/1000}k`:esc(x[0])+(cfg.t===0?' ':''));
   $('#cfg').textContent=desc();
 }
 function drawOrder(){
@@ -2042,6 +2076,15 @@ if(e.target.id==='ig'){const G=GRP[e.target.value];if($('#iuc'))$('#iuc').textCo
   // --- change handler ---
   await (async () => {
 if(e.target.id==='dtag'){drawComboSlotsEditor();return;}
+  if(e.target.id==='dSizeMode'||e.target.id==='dUnitLabel'){
+    const isNoSize=($('#dSizeMode')?.value)==='nosize';
+    const uLbl=$('#dUnitLabel')?.value||'Phần';
+    const uWrap=$('#dUnitWrap'),dpLbl=$('#dpLabel'),recLbl=$('#recFormulaLabel');
+    if(uWrap)uWrap.hidden=!isNoSize;
+    if(dpLbl)dpLbl.textContent=isNoSize?`Giá bán 1 ${uLbl} (đ) · cố định, không chia size S/M/L`:'Giá size M (đ) · size S −5k, size L +5k';
+    if(recLbl)recLbl.textContent=isNoSize?`Công thức trừ kho cho 1 ${uLbl}`:'Công thức trừ kho cho 1 ly size M';
+    return;
+  }
   if(e.target.id==='dishImgFile'&&e.target.files&&e.target.files[0]){
     const file=e.target.files[0];
     if(file.size>6*1024*1024)return toast('Ảnh quá lớn (tối đa 6MB)');
@@ -2330,7 +2373,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!QZ.hidden)retur
 /* thêm / chỉnh sửa món (chủ quán): hỗ trợ Best sale, Combo, Món thường, tải ảnh & mô tả chi tiết */
 let EDIT_DISH_IDX=-1,DISH_IMG_BUF='',COMBO_SLOTS_BUF=[];
 function drawComboSlotsEditor(){
-  const wrap=$('#comboCfgWrap'),list=$('#comboSlotsList');
+  const wrap=$('#comboCfgWrap'),list=$('#comboSlotsList'),sumEl=$('#comboLiveSummary');
   if(!wrap||!list)return;
   const isCombo=($('#dtag')?.value)==='combo';
   wrap.hidden=!isCombo;
@@ -2339,17 +2382,27 @@ function drawComboSlotsEditor(){
   list.innerHTML=COMBO_SLOTS_BUF.length?COMBO_SLOTS_BUF.map((sl,sIdx)=>`
     <div style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-        <input data-csl-lbl="${sIdx}"placeholder="Tên nhóm tùy chọn (VD: Chọn nước, Chọn món kèm)"value="${esc(sl.label||'')}"style="flex:1;height:36px">
+        <input data-csl-lbl="${sIdx}"placeholder="Tên thành phần (VD: 01 Đồ uống tự chọn, 01 Bánh ngọt)"value="${esc(sl.label||'')}"style="flex:1;height:36px">
         <button type="button"class="x"data-csl-rm="${sIdx}"style="margin:0;height:36px;padding:0 8px">Xóa nhóm</button>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
         ${availItems.map(m=>{
           const checked=Array.isArray(sl.items)&&sl.items.includes(m.n);
-          return `<button type="button"class="chip ${checked?'on':''}"data-csl-toggle="${sIdx}"data-csl-item="${esc(m.n)}"style="flex:0 0 auto;height:32px;padding:0 10px;font-size:12px">${esc(m.n)}</button>`;
-        }).join('')||'<small class="muted">Chưa có món lẻ nào trong thực đơn để ghép combo</small>'}
+          const tagTxt=m.noSize?` (${m.unitLabel||'phần'})`:'';
+          return `<button type="button"class="chip ${checked?'on':''}"data-csl-toggle="${sIdx}"data-csl-item="${esc(m.n)}"style="flex:0 0 auto;height:32px;padding:0 10px;font-size:12px">${esc(m.n)}${esc(tagTxt)}</button>`;
+        }).join('')||'<small class="muted">Chưa có món lẻ nào trong thực đơn để ghép combo. Hãy tạo món nước và món bánh trước.</small>'}
       </div>
     </div>
-  `).join(''):'<small class="muted"style="display:block;margin-bottom:8px">Chưa có nhóm tùy chọn nào. Bấm "+ Thêm nhóm tùy chọn" để tạo (VD: Chọn nước / Chọn bánh).</small>';
+  `).join(''):'<small class="muted"style="display:block;margin-bottom:8px">Chưa có thành phần nào. Bấm "+ Thêm thành phần Combo" để chọn nước và bánh đi kèm.</small>';
+  if(sumEl){
+    const validParts=COMBO_SLOTS_BUF.map((sl,i)=>{
+      const its=(sl.items||[]).filter(Boolean);
+      return its.length?`<b>${esc(sl.label||('Thành phần '+(i+1)))}</b>: ${its.map(x=>esc(x)).join(' hoặc ')}`:'';
+    }).filter(Boolean);
+    sumEl.innerHTML=validParts.length
+      ?`<div style="padding:8px 10px;border-radius:8px;background:var(--card);border:1px dashed var(--g);font-size:12px;line-height:1.45"><b>Tóm tắt Combo sẽ hiển thị cho khách &amp; thu ngân:</b><br>• ${validParts.join('<br>• ')}</div>`
+      :'<small class="muted">Hãy chọn ít nhất 1 món trong mỗi thành phần để hệ thống tự tổng hợp chi tiết Combo.</small>';
+  }
 }
 function openDishEditorModal(editIdx=-1){
   if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được thêm hoặc chỉnh sửa món');
@@ -2362,12 +2415,21 @@ function openDishEditorModal(editIdx=-1){
   const isEdit=editIdx>=0&&MENU[editIdx];
   const m=isEdit?MENU[editIdx]:null;
   DISH_IMG_BUF=m&&m.img?m.img:'';
-  COMBO_SLOTS_BUF=(m&&Array.isArray(m.comboSlots))?m.comboSlots.map(s=>({label:s.label||'',items:[...(s.items||[])]})):[{label:'Chọn nước',items:MENU.slice(0,2).map(x=>x.n)}];
+  const defaultDrinkOpts=MENU.filter(x=>!x.noSize&&x.tag!=='combo').slice(0,2).map(x=>x.n);
+  const defaultFoodOpts=MENU.filter(x=>x.noSize&&x.tag!=='combo').slice(0,2).map(x=>x.n);
+  COMBO_SLOTS_BUF=(m&&Array.isArray(m.comboSlots)&&m.comboSlots.length)
+    ?m.comboSlots.map(s=>({label:s.label||'',items:[...(s.items||[])]}))
+    :[
+      {label:'01 Đồ uống tự chọn',items:defaultDrinkOpts},
+      ...(defaultFoodOpts.length?[{label:'01 Bánh / Món ăn kèm',items:defaultFoodOpts}]:[])
+    ];
   const defCat=m?m.c:(cat>=0?cat:0);
   const defTag=m?(m.tag||'normal'):'bestseller';
+  const defNoSize=!!(m&&m.noSize);
+  const defUnit=m&&m.unitLabel?m.unitLabel:'Phần';
   openM(`<h3>${isEdit?'Chỉnh sửa món: '+esc(m.n):'Thêm món mới vào thực đơn'}</h3>
   <label for="dn">Tên món *</label>
-  <input id="dn"placeholder="Ví dụ: Cà phê muối, Combo Sáng Tỉnh Táo…"value="${m?esc(m.n):''}">
+  <input id="dn"placeholder="Ví dụ: Cà phê muối, Bánh Croissant bơ tỏi, Combo Sáng…"value="${m?esc(m.n):''}">
 
   <div class="nw"style="margin-top:10px;padding-top:4px">
     <div>
@@ -2384,15 +2446,32 @@ function openDishEditorModal(editIdx=-1){
     </div>
   </div>
 
-  <div id="comboCfgWrap"style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)"${defTag==='combo'?'':'hidden'}>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
-      <b style="font-size:13px;color:var(--gt)">Cấu hình món tùy chọn trong Combo (Nước / Món kèm)</b>
-      <button type="button"class="btn g"id="addComboSlotBtn"style="height:30px;padding:0 10px;font-size:12px;border-radius:8px">+ Thêm nhóm tùy chọn</button>
+  <div class="nw"style="margin-top:10px;padding-top:4px">
+    <div>
+      <label for="dSizeMode">Kiểu đo lường &amp; Size bán</label>
+      <select id="dSizeMode">
+        <option value="sized"${!defNoSize?'selected':''}>Đồ uống theo Size (S / M / L)</option>
+        <option value="nosize"${defNoSize?'selected':''}>Bánh / Món ăn / Bán theo Phần (Không dùng size nước)</option>
+      </select>
     </div>
-    <div id="comboSlotsList"></div>
+    <div id="dUnitWrap"${defNoSize?'':'hidden'}>
+      <label for="dUnitLabel">Đơn vị bán (Bánh / Phần / Hộp…)</label>
+      <select id="dUnitLabel">
+        ${['Phần','Cái','Miếng','Ổ','Hộp','Gói','Đĩa'].map(u=>`<option value="${u}"${defUnit===u?'selected':''}>${u}</option>`).join('')}
+      </select>
+    </div>
   </div>
 
-  <label for="dp">Giá size M (đ) · size S −5k, size L +5k</label>
+  <div id="comboCfgWrap"style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)"${defTag==='combo'?'':'hidden'}>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+      <b style="font-size:13px;color:var(--gt)">Cấu hình chi tiết Combo gồm những gì (Nước + Bánh / Món kèm)</b>
+      <button type="button"class="btn g"id="addComboSlotBtn"style="height:30px;padding:0 10px;font-size:12px;border-radius:8px">+ Thêm thành phần Combo</button>
+    </div>
+    <div id="comboSlotsList"></div>
+    <div id="comboLiveSummary"style="margin-top:6px"></div>
+  </div>
+
+  <label for="dp"id="dpLabel">${defNoSize?`Giá bán 1 ${esc(defUnit)} (đ) · cố định, không chia size S/M/L`:'Giá size M (đ) · size S −5k, size L +5k'}</label>
   <input id="dp"type="number"min="1000"step="1000"value="${m?dishPrice(m,1):35000}">
 
   <label>Hình ảnh món (Tải ảnh lên để giới thiệu món trên menu)</label>
@@ -2408,7 +2487,7 @@ function openDishEditorModal(editIdx=-1){
   <label for="ddesc">Giới thiệu chi tiết về món (Thành phần, hương vị, ưu đãi combo…)</label>
   <textarea id="ddesc"class="ta"style="margin-top:0;min-height:68px"placeholder="Ví dụ: Hương vị đậm đà từ hạt Robusta rang mộc, kết hợp lớp kem muối béo mặn hài hòa...">${m?esc(m.desc||''):''}</textarea>
 
-  <label>Công thức trừ kho cho 1 ly size M</label><div id="rr"></div>
+  <label id="recFormulaLabel">${defNoSize?`Công thức trừ kho cho 1 ${esc(defUnit)}`:`Công thức trừ kho cho 1 ly size M`}</label><div id="rr"></div>
   <button class="btn"id="addr"style="height:38px;font-size:13px;padding:0 14px">+ Thêm nguyên liệu</button>
   <small style="display:block;margin-top:10px">Chọn “Nguyên liệu mới…” để nhập kho nguyên liệu chưa có và đặt ngày HSD cho lô đó.</small>
   <div class="acts">
@@ -2462,13 +2541,24 @@ function drawRR(){$('#rr').innerHTML=DR.map((r,k)=>{const nw=r.g==='__new',u=nw?
 function saveDish(){
   const n=$('#dn').value.trim(),c=+$('#dc').value,p=+$('#dp').value;
   const tag=$('#dtag')?.value||'normal';
-  const descTxt=($('#ddesc')?.value||'').trim().slice(0,300);
+  const noSize=($('#dSizeMode')?.value)==='nosize';
+  const unitLabel=noSize?(($('#dUnitLabel')?.value||'Phần').trim()):'';
+  let descTxt=($('#ddesc')?.value||'').trim().slice(0,300);
   if(!n)return toast('Vui lòng nhập tên món');
   if(MENU.some((m,idx)=>idx!==EDIT_DISH_IDX&&m.n.toLowerCase()===n.toLowerCase()))return toast('Tên món đã tồn tại');
-  if(!(p>=1000))return toast('Giá size M phải từ 1.000 đ');
-  if(!DR.length)return toast('Cần ít nhất 1 nguyên liệu trong công thức');
+  if(!(p>=1000))return toast('Giá bán phải từ 1.000 đ');
+  const cleanSlots=tag==='combo'?COMBO_SLOTS_BUF.map((sl,idx)=>({
+    label:(sl.label||('Thành phần '+(idx+1))).trim(),
+    items:(Array.isArray(sl.items)?sl.items:[]).filter(it=>MENU.some(x=>x.n===it))
+  })).filter(sl=>sl.items.length>0):[];
+  if(tag==='combo'&&!cleanSlots.length)return toast('Vui lòng chọn ít nhất 1 thành phần món cho Combo');
+  if(tag==='combo'&&!descTxt){
+    descTxt=('Combo gồm: '+cleanSlots.map(sl=>`${sl.label} (${sl.items.join(' / ')})`).join(' + ')).slice(0,300);
+  }
+  const activeDR=DR.filter(r=>r.g==='__new'||(r.a>0));
+  if(tag!=='combo'&&!activeDR.length)return toast('Cần ít nhất 1 nguyên liệu có định lượng > 0 trong công thức');
   const taken=new Set(Object.values(GRP).map(x=>x.n.toLowerCase()));
-  for(const r of DR){
+  for(const r of activeDR){
     if(!(r.a>0))return toast('Định lượng phải lớn hơn 0');
     if(r.g==='__new'){const nm=(r.name||'').trim();
       if(!nm)return toast('Vui lòng nhập tên nguyên liệu mới');
@@ -2476,24 +2566,20 @@ function saveDish(){
       taken.add(nm.toLowerCase());
       if(!(r.qty>=0)||!r.d)return toast('Nhập số lượng và ngày HSD cho '+nm)}}
   const rec={};
-  DR.forEach(r=>{let g=r.g;
+  activeDR.forEach(r=>{let g=r.g;
     if(g==='__new'){g='g'+(++GN);const u=r.u,eu=u==='g'?['kg',1000]:u==='ml'?['lít',1000]:['cái',1],tc=+r.totalCost||0,uc=r.qty>0?Math.round(tc/(r.qty/eu[1])):0;GRP[g]={n:r.name.trim(),c:'NL'+String(GN).padStart(2,'0'),u,eu,cost:uc};const code=GRP[g].c+' · L'+ymd();LOTS.push({id:'l'+(++LN),g,code,v:r.qty,max:r.qty||1,d:r.d,cost:uc});if(r.qty>0)IMPORTS.push({t:dstr()+' '+hms(),iso:addDays(0),g,code,qty:r.qty,unitCost:uc,total:tc})}
     rec[g]=(rec[g]||0)+r.a});
   let targetDish=null;
-  const cleanSlots=tag==='combo'?COMBO_SLOTS_BUF.map((sl,idx)=>({
-    label:(sl.label||('Tùy chọn '+(idx+1))).trim(),
-    items:(Array.isArray(sl.items)?sl.items:[]).filter(it=>MENU.some(x=>x.n===it))
-  })).filter(sl=>sl.items.length>0):[];
-  if(tag==='combo'&&!cleanSlots.length)return toast('Vui lòng chọn ít nhất 1 món tùy chọn cho Combo');
   if(EDIT_DISH_IDX>=0&&MENU[EDIT_DISH_IDX]){
     const oldM=MENU[EDIT_DISH_IDX];
     const oldName=oldM.n;
-    oldM.n=n;oldM.c=c;oldM.p=p;oldM.tag=tag;oldM.desc=descTxt;oldM.img=DISH_IMG_BUF;oldM.r=rec;oldM.comboSlots=cleanSlots;
-    if(Array.isArray(oldM.prices))oldM.prices[1]=p;
+    oldM.n=n;oldM.c=c;oldM.p=p;oldM.tag=tag;oldM.noSize=noSize;oldM.unitLabel=unitLabel;oldM.desc=descTxt;oldM.img=DISH_IMG_BUF;oldM.r=rec;oldM.comboSlots=cleanSlots;
+    if(noSize)oldM.prices=null;
+    else if(Array.isArray(oldM.prices))oldM.prices[1]=p;
     FAVS=FAVS.map(fn=>fn===oldName?n:fn);
     targetDish=oldM;
   }else{
-    targetDish={n,c,p,tag,desc:descTxt,img:DISH_IMG_BUF,r:rec,comboSlots:cleanSlots};
+    targetDish={n,c,p,tag,noSize,unitLabel,desc:descTxt,img:DISH_IMG_BUF,r:rec,comboSlots:cleanSlots};
     MENU.push(targetDish);
   }
   const wasEdit=EDIT_DISH_IDX>=0;
@@ -3572,16 +3658,23 @@ async function prepRestoreAcc(){
     openM(`<h3>Khôi phục ${RC.length} tài khoản từ Sheet</h3><p class="muted">Danh sách do file Sheet cung cấp. Hãy kiểm tra kỹ, mỗi tài khoản sẽ nhận một mật khẩu tạm hiện một lần.</p>${RC.map(a=>`<div class="cl"><span><b>${esc(a.name)}</b> <small>@${esc(a.user)}</small></span><span>${ROLEN[a.role]}</span></div>`).join('')}<div class="acts"><button class="btn"id="mc">Hủy</button><button class="btn d"id="acrun">Khôi phục và tạo mật khẩu tạm</button></div>`)
   }catch(e){toast(gsErr(e))}}
 function openMenuPricesModal(){
-  if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được chỉnh sửa giá size đồ uống');
-  openM(`<h3>Chỉnh sửa giá đồ uống (Size S, M, L)</h3>
-  
+  if(ROLE!=='owner')return toast('Chỉ Chủ quán mới được chỉnh sửa giá bán');
+  openM(`<h3>Chỉnh sửa bảng giá bán (Size S, M, L / Theo phần)</h3>
   <div class="tbl"style="margin-top:12px">
     <div class="tr th"style="grid-template-columns:2fr 1fr 1fr 1fr;min-width:460px">
-      <span>TÊN MÓN / DANH MỤC</span><span>SIZE S (đ)</span><span>SIZE M (đ)</span><span>SIZE L (đ)</span>
+      <span>TÊN MÓN / LOẠI ĐO</span><span>SIZE S (đ)</span><span>SIZE M / GIÁ PHẦN (đ)</span><span>SIZE L (đ)</span>
     </div>
     ${MENU.map((m,idx)=>{
       const pS=dishPrice(m,0),pM=dishPrice(m,1),pL=dishPrice(m,2);
       const catName=CATS[m.c]?CATS[m.c][1]:'';
+      if(m.noSize){
+        return `<div class="tr"style="grid-template-columns:2fr 1fr 1fr 1fr;min-width:460px;background:var(--bg);padding:10px 14px">
+          <span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">${esc(m.n)}</b><small style="color:var(--mut);font-size:12px">${esc(catName)} · Bán theo ${esc(m.unitLabel||'phần')}</small></span>
+          <span class="muted"style="font-size:12px;text-align:center">—</span>
+          <span><input type="number"min="0"step="1000"class="hv mp-in"data-idx="${idx}"data-sz="1"value="${pM}"style="width:100%"></span>
+          <span class="muted"style="font-size:12px;text-align:center">Theo ${esc(m.unitLabel||'phần')}</span>
+        </div>`;
+      }
       return `<div class="tr"style="grid-template-columns:2fr 1fr 1fr 1fr;min-width:460px;background:var(--bg);padding:10px 14px">
         <span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">${esc(m.n)}</b><small style="color:var(--mut);font-size:12px">${esc(catName)}</small></span>
         <span><input type="number"min="0"step="1000"class="hv mp-in"data-idx="${idx}"data-sz="0"value="${pS}"style="width:100%"></span>
@@ -3592,7 +3685,7 @@ function openMenuPricesModal(){
   </div>
   <div class="acts">
     <button class="btn"id="mc">Hủy</button>
-    <button class="btn d"id="saveMenuPrices">Lưu bảng giá S, M, L</button>
+    <button class="btn d"id="saveMenuPrices">Lưu bảng giá</button>
   </div>`);
 }
 function openAdminBankModal(){
@@ -4045,7 +4138,7 @@ function rowsOf(tab){
     });
     return out;
   }
-  if(tab==='ThucDon')return[['Tên món','Danh mục','Giá M','Giá S','Giá L','Công thức','Nhãn ưu tiên','Mô tả chi tiết','Tùy chọn Combo'],...MENU.map(m=>[m.n,CATS[m.c]?CATS[m.c][1]:'',dishPrice(m,1),dishPrice(m,0),dishPrice(m,2),JSON.stringify(m.r),m.tag||'normal',m.desc||'',JSON.stringify(m.comboSlots||[])].map(clean)),...TP.slice(1).map(t=>[t[0],'__TOPPING__',t[1],t[1],t[1],JSON.stringify(t[2]||{}),'topping','','[]'].map(clean))];
+  if(tab==='ThucDon')return[['Tên món','Danh mục','Giá M','Giá S','Giá L','Công thức','Nhãn ưu tiên','Mô tả chi tiết','Tùy chọn Combo','Đơn vị / Size'],...MENU.map(m=>[m.n,CATS[m.c]?CATS[m.c][1]:'',dishPrice(m,1),dishPrice(m,0),dishPrice(m,2),JSON.stringify(m.r),m.tag||'normal',m.desc||'',JSON.stringify(m.comboSlots||[]),m.noSize?('NOSIZE:'+(m.unitLabel||'Phần')):'SIZED'].map(clean)),...TP.slice(1).map(t=>[t[0],'__TOPPING__',t[1],t[1],t[1],JSON.stringify(t[2]||{}),'topping','','[]','TOPPING'].map(clean))];
   if(tab==='TaiKhoan')return[['Tên đăng nhập','Họ tên','Vai trò','Salt','PassHash'],...ACC.map(a=>[a.user,a.name,a.role,a.s||'',a.h||''].map(clean))];
   if(tab==='CaLamViec')return[['Mã ca','Tên ca','Giờ bắt đầu','Giờ kết thúc'],...SHIFTS.map(s=>[clean(s.id||''),clean(s.name),s.start?"'"+normShiftTime(s.start):'',s.end?"'"+normShiftTime(s.end):''])];
   if(tab==='CauHinh'){
@@ -4082,7 +4175,7 @@ async function pullSheet(opts={}){
   }
   const [r,m,imp,ord,bcRes,shRes,tkRes,cfgRes,banRes]=await Promise.all([
     gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A2:J500'}),
-    gs('get_values',{spreadsheetId:SHEET.id,range:'ThucDon!A2:I200'}).catch(()=>({payload:null})),
+    gs('get_values',{spreadsheetId:SHEET.id,range:'ThucDon!A2:J200'}).catch(()=>({payload:null})),
     gs('get_values',{spreadsheetId:SHEET.id,range:'NhapKho!A2:G500'}).catch(()=>({payload:null})),
     gs('get_values',{spreadsheetId:SHEET.id,range:'DonHang!A2:J500'}).catch(()=>({payload:null})),
     gs('get_values',{spreadsheetId:SHEET.id,range:'BaoCao!A2:J500'}).catch(()=>({payload:null})),
@@ -4109,7 +4202,7 @@ async function pullSheet(opts={}){
     if(!g||!GRP[g])return;
     const v=+x[3]||0,d=String(x[5]||'').slice(0,10)||addDays(30),c=+x[7]||GRP[g].cost||0,mx=Math.max(+x[8]||v,v,1),impDt=String(x[9]||'').slice(0,10);if(c>0)GRP[g].cost=c;L.push({id:'l'+(i+1),g,code,v,max:mx,d,cost:c,importDate:impDt})});
   const mr=vals(m.payload);
-  if(Array.isArray(mr)){const oldImgMap={};MENU.forEach(om=>{if(om.img)oldImgMap[om.n.toLowerCase()]=om.img});const M2=[],TP2=[['Không topping',0,{}]];mr.forEach(x=>{const n=String(x[0]||'').trim();if(!n)return;const catCol=String(x[1]||'').trim();let rec={},cSlots=[];try{rec=JSON.parse(x[5]||x[3]||'{}')}catch(e){}try{cSlots=JSON.parse(x[8]||'[]')}catch(e){}if(catCol==='__TOPPING__'||String(x[6]||'').trim()==='topping'){TP2.push([n,+x[2]||0,rec]);return;}const ci=CATS.findIndex(c=>c[1]===catCol);if(ci<0)return;const pM=+x[2]||30000;const prices=(x[3]!==undefined&&x[4]!==undefined&&x[3]!==''&&x[4]!=='')?[+x[3]||0,pM,+x[4]||0]:null;const tg=['bestseller','combo','normal'].includes(String(x[6]||'').trim())?String(x[6]).trim():'normal';const ds=String(x[7]||'').trim();M2.push({n,c:ci,p:pM,prices,tag:tg,desc:ds,img:oldImgMap[n.toLowerCase()]||'',r:rec,comboSlots:Array.isArray(cSlots)?cSlots:[]})});MENU=M2;TP=TP2}
+  if(Array.isArray(mr)){const oldImgMap={};MENU.forEach(om=>{if(om.img)oldImgMap[om.n.toLowerCase()]=om.img});const M2=[],TP2=[['Không topping',0,{}]];mr.forEach(x=>{const n=String(x[0]||'').trim();if(!n)return;const catCol=String(x[1]||'').trim();let rec={},cSlots=[];try{rec=JSON.parse(x[5]||x[3]||'{}')}catch(e){}try{cSlots=JSON.parse(x[8]||'[]')}catch(e){}if(catCol==='__TOPPING__'||String(x[6]||'').trim()==='topping'){TP2.push([n,+x[2]||0,rec]);return;}const ci=CATS.findIndex(c=>c[1]===catCol);if(ci<0)return;const pM=+x[2]||30000;const prices=(x[3]!==undefined&&x[4]!==undefined&&x[3]!==''&&x[4]!=='')?[+x[3]||0,pM,+x[4]||0]:null;const tg=['bestseller','combo','normal'].includes(String(x[6]||'').trim())?String(x[6]).trim():'normal';const ds=String(x[7]||'').trim();const szCol=String(x[9]||'').trim();const noSize=szCol.startsWith('NOSIZE');const unitLabel=noSize?(szCol.split(':')[1]||'Phần'):'';M2.push({n,c:ci,p:pM,prices:noSize?null:prices,tag:tg,noSize,unitLabel,desc:ds,img:oldImgMap[n.toLowerCase()]||'',r:rec,comboSlots:Array.isArray(cSlots)?cSlots:[]})});MENU=M2;TP=TP2}
   const ir=vals(imp.payload);
   if(ir&&ir.length){
     const IM2=[];
@@ -4405,7 +4498,7 @@ MB.addEventListener('click',async e=>{
 });
 
 // Khởi tạo trạng thái sạch hoàn toàn ở lần mở đầu tiên của phiên bản mới
-const FRESH_RESET_KEY='nl_clean_slate_v3_3_3_5_3_3';
+const FRESH_RESET_KEY='nl_clean_slate_v3_3_3_5_3_3_5';
 try{
   if(!localStorage.getItem(FRESH_RESET_KEY)){
     [
