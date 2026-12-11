@@ -8,7 +8,7 @@
 <link rel="preconnect"href="https://fonts.gstatic.com"crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"rel="stylesheet">
 <style>
-:root{--bg:#f5f7fa;--card:#cbbebe;--header-bg:#e8f0f6;--pos-btn:#35608c;--pos-btn-sub:#d8af97;--pos-btn-subT:#2c1e16;--g:#35608c;--gt:#35608c;--lime:#d8af97;--limeT:#2c1e16;--ink:#2c1e16;--mut:#647369;--line:#e3e9dc;--pink:#fce5e2;--pinkT:#963f3c;--amber:#fff0d7;--amberT:#886426;--chip:#f6f8f4;--soft:#eef4e8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f5f7fa;--card:#ffffff;--header-bg:#e8f0f6;--pos-btn:#35608c;--pos-btn-sub:#d8af97;--pos-btn-subT:#2c1e16;--g:#35608c;--gt:#35608c;--lime:#d8af97;--limeT:#2c1e16;--ink:#2c1e16;--mut:#647369;--line:#e3e9dc;--pink:#fce5e2;--pinkT:#963f3c;--amber:#fff0d7;--amberT:#886426;--chip:#f6f8f4;--soft:#eef4e8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111a15;--card:#1a2620;--g:#2f7a54;--gt:#a9dc86;--lime:#2d4a33;--limeT:#d6ef9e;--ink:#e6efe2;--mut:#9bab9f;--line:#2a3a31;--pink:#4a2724;--pinkT:#f2b4ae;--amber:#4a3a1c;--amberT:#f0cd8a;--chip:#22312a;--soft:#1f2c25;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#111a15;--card:#1a2620;--g:#2f7a54;--gt:#a9dc86;--lime:#2d4a33;--limeT:#d6ef9e;--ink:#e6efe2;--mut:#9bab9f;--line:#2a3a31;--pink:#4a2724;--pinkT:#f2b4ae;--amber:#4a3a1c;--amberT:#f0cd8a;--chip:#22312a;--soft:#1f2c25;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -54,7 +54,7 @@ header.nav{background:var(--header-bg);border-bottom:1px solid var(--line);displ
 .pill{background:var(--lime);color:var(--limeT);border-radius:12px;padding:8px 24px;font-weight:600;font-size:13px;white-space:nowrap}
 .outline{height:48px;padding:0 28px;border:1px solid var(--g);border-radius:12px;color:var(--gt);font-weight:600;font-size:16px;background:var(--card)}
 main{padding:0 32px 24px}
-.card{background:var(--card);border-radius:16px;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.03)}
 .pos{display:grid;grid-template-columns:240px 394px 1fr;gap:24px}
 .card h3{font-size:20px;font-weight:600;margin:2px 0 14px}
 .muted{color:var(--mut);font-size:13px}
@@ -655,7 +655,7 @@ function short(u){for(const g in u)if(u[g]>avail(g))return g;return null}
 let order=[];
 let TBL=Array.from({length:10},(_,i)=>({id:i+1,order:[]})),curT=1;
 const tb=id=>TBL.find(t=>t.id===id),ordOf=t=>t.id===curT?order:t.order;
-function goT(id){const c=tb(curT);if(c)c.order=order;curT=id;order=tb(id).order;drawOrder()}
+function goT(id){const c=tb(curT);if(c)c.order=order;curT=id;order=tb(id).order;drawOrder();saveLocalState()}
 
 /* ===== HỆ THỐNG KẾT NỐI MÁY IN HÓA ĐƠN & MÁY POS (WEB SERIAL / BLUETOOTH / LAN / PRINT) ===== */
 const HW_LS='nl_hw_cfg_v1';
@@ -1087,7 +1087,14 @@ $('#go').onclick=async()=>{
     try{
       const lg=await gs('login',{spreadsheetId:SHEET.id||'',user:a.user,name:a.name,role:a.role,salt:a.s,passHash:a.h,bootstrapFirst:true});
       if(lg&&lg.payload&&lg.payload.token){SERVER_TOKEN=lg.payload.token;try{sessionStorage.setItem('nl_srv_tok',SERVER_TOKEN)}catch(_){}}
-      if(SHEET.id&&ACC.length&&SERVER_TOKEN){touch('TaiKhoan');}
+      if(SHEET.id&&SERVER_TOKEN){
+        if(DIRTY.size>0){
+          toast('Đang đồng bộ dữ liệu lưu cục bộ lên Google Sheet…');
+          await flush(true);
+        }
+        toast('Đang tự động tải dữ liệu mới nhất từ Google Sheet…');
+        await pullSheet({force:true});
+      }
     }catch(_){}
   }
   enter(a.role)};
@@ -1256,6 +1263,7 @@ function drawOpts(){
    comboSlotsHtml+
    sizeSugarIceHtml+
    g('Topping / Thêm kèm',TP,'t',x=>x[1]?`${esc(x[0])} +${x[1]/1000}k`:esc(x[0])+(cfg.t===0?' ':''));
+   (d.n&&d.n!=='Chưa có món'?`<div style="margin-top:16px"><button type="button"class="btn g"id="addOptDishBtn"style="width:100%;height:46px;font-size:15px">+ Thêm vào đơn · ${money(dishPrice(d,cfg.z)+TP[cfg.t][1])}</button></div>`:'');
   $('#cfg').textContent=desc();
 }
 function drawOrder(){
@@ -1273,16 +1281,17 @@ $('#cats').onclick=e=>{
   const b=e.target.closest('.cat');if(!b)return;
   const k=+b.dataset.k;
   if(cat===k){
-    cat=-1;
+    if(typeof st.cat==='number')cat=st.cat;
     drawCats();drawOpts();
     return;
   }
   cat=k;
   const sorted=sortMenuByPriority(MENU.filter(x=>x.c===cat));
   if(sorted.length)cfg.name=sorted[0].n;
-  drawCats();drawOpts();
+  drawCats();drawOpts();saveLocalState();
 };
 $('#opts').onclick=e=>{
+  if(e.target.closest('#addOptDishBtn')){addCurrentDishToOrder();return;}
   if(e.target.closest('#quickAddDishInCat')){openDishEditorModal(-1);return;}
   const edBtn=e.target.closest('[data-editdish]');
   if(edBtn){openDishEditorModal(+edBtn.dataset.editdish);return;}
@@ -1734,7 +1743,7 @@ const b=e.target.closest('button');if(!b)return;
   if(b.id==='gscopy'){try{await navigator.clipboard.writeText(GS_CODE);toast('Đã sao chép mã Google Apps Script')}catch(_){toast('Không sao chép tự động được, hãy bôi đen và copy thủ công')}}
   else if(b.id==='nts'){const v=$('#nt').value.trim();if(v)NOTES[curT]=v;else delete NOTES[curT];closeM();showNote();touch('Ban')}
   else if(b.id==='ntx'){delete NOTES[curT];closeM();showNote();touch('Ban')}
-  else if(b.id==='gsrm'){SHEET=null;DIRTY.clear();saveS();drawGs();openSheet();toast('Đã ngắt liên kết Google Sheet')}
+  else if(b.id==='gsrm'){SHEET=null;DIRTY.clear();saveDirty();saveS();drawGs();openSheet();toast('Đã ngắt liên kết Google Sheet')}
   else if(b.id==='gsaddtab'){
     if(!SHEET||!SHEET.id||!SHEET.url)return toast('Chưa liên kết file Google Sheet');
     const tName=($('#newTabName')?.value||'').trim().replace(/[\/?*\[\]:]/g,'');
@@ -1779,15 +1788,24 @@ const b=e.target.closest('button');if(!b)return;
         const r=await gs('get_values',{spreadsheetId:SHEET.id,range:'Kho!A1:A2'});
         SHEET.title=(r.payload&&r.payload.sheetTitle)?r.payload.sheetTitle:('Google Sheet ('+SHEET.id.slice(0,8)+'…)');
         const existingRows=vals(r.payload);
-        // Nếu tab Kho chưa có dữ liệu, tự động khởi tạo toàn bộ 9 tab luôn để dùng được ngay
+        // Nếu tab Kho chưa có dữ liệu, tự động khởi tạo toàn bộ 10 tab luôn để dùng được ngay
         if(!existingRows||existingRows.length<=1){
           await Promise.all(TABS.map(t=>writeTab(t)));
+          DIRTY.clear();saveDirty();
           SHEET.ready=true;
           saveS();drawGs();openSheet();
-          toast('Đã liên kết & tự động khởi tạo dữ liệu lên "'+SHEET.title+'"!');
+          toast('Đã kiểm tra & tự động khởi tạo dữ liệu lên "'+SHEET.title+'"!');
         }else{
-          saveS();drawGs();openSheet();
-          toast('Đã kết nối "'+SHEET.title+'" · Chọn "Lấy dữ liệu từ Sheet" hoặc "Ghi đè dữ liệu lên Sheet"');
+          SHEET.ready=true;
+          saveS();
+          if(DIRTY.size>0){
+            toast('Đang đẩy '+DIRTY.size+' bảng lưu cục bộ khi mất mạng lên Sheet…');
+            await flush(false);
+          }
+          toast('Đang kiểm tra & đồng bộ toàn bộ dữ liệu từ đầu đến cuối…');
+          await pullSheet({force:true});
+          drawGs();openSheet();
+          toast('Kiểm tra thành công & đã đồng bộ toàn bộ dữ liệu với "'+SHEET.title+'"!');
         }
       }
     }catch(err){
@@ -1795,8 +1813,6 @@ const b=e.target.closest('button');if(!b)return;
       toast(gsErr(err));
     }
   }
-  else if(b.id==='gspull'){try{toast('Đang lấy dữ liệu từ Sheet…');await pullSheet();closeM();toast('Đã tải dữ liệu từ Google Sheet')}catch(err){toast(gsErr(err))}}
-  else if(b.id==='gspush'){try{toast('Đang đẩy dữ liệu lên Sheet…');await Promise.all(TABS.map(t=>writeTab(t)));SHEET.ready=true;saveS();drawGs();closeM();toast('Đã ghi đè dữ liệu lên Google Sheet')}catch(err){toast(gsErr(err))}}
   })();
   // --- click handler ---
   await (async () => {
@@ -3048,6 +3064,9 @@ $('#simr').onclick=()=>{SIM=0;tick();scan('quiet');saveLocalState();toast('Đã 
 
 /* ===== trạng thái lưu trữ + tài khoản + tên quán ===== */
 let SHEET=null,DIRTY=new Set(),FT=null,FLYING=null,MCPNS=null;
+const LS_DIRTY='nl_dirty_tabs_v1';
+try{const sd=JSON.parse(localStorage.getItem(LS_DIRTY)||'[]');if(Array.isArray(sd))sd.forEach(t=>DIRTY.add(t));}catch(e){}
+const saveDirty=()=>{try{DIRTY.size?localStorage.setItem(LS_DIRTY,JSON.stringify([...DIRTY])):localStorage.removeItem(LS_DIRTY)}catch(e){}};
 const BANK_LIST=[
   {bin:'970436',code:'VCB',name:'Vietcombank'},
   {bin:'970422',code:'MB',name:'MB Bank'},
@@ -3498,7 +3517,7 @@ const DEFAULT_THEME = {
   header: '#e8f0f6',
   posBtn: '#35608c',
   posSubBtn: '#d8af97',
-  card: '#cbbebe',
+  card: '#ffffff',
   ink: '#2c1e16'
 };
 let THEME_CFG = { ...DEFAULT_THEME };
@@ -3832,7 +3851,7 @@ function loadLocalState(){
     if(typeof st.ln==='number')LN=st.ln;
     if(typeof st.seq==='number')seq=st.seq;
     if(typeof st.curT==='number')curT=st.curT;
-    cat=-1;
+    if(typeof st.cat==='number')cat=st.cat;
     if(st.cfg&&typeof st.cfg==='object')cfg={...cfg,...st.cfg};
     if(st.grp&&typeof st.grp==='object'&&Object.keys(st.grp).length){for(const k of Object.keys(GRP))delete GRP[k];Object.assign(GRP,st.grp)}
     if(Array.isArray(st.lots))LOTS=st.lots;
@@ -3861,7 +3880,9 @@ function drawGs(){
     b.textContent=SHEET?(SHEET.ready?'Google Sheet ':'Google Sheet (Chưa đồng bộ)'):'+ Thêm Google Sheet';
   }
   if(s){
-    s.textContent=!SHEET?'':SHEET.ready?`● Đã đồng bộ (${SHEET.title||'Sheet'})`:'● Sheet đã nối · chưa đồng bộ';
+    const off=!navigator.onLine;
+    s.textContent=!SHEET?'':off?`● Mất mạng · lưu cục bộ (${DIRTY.size} bảng chờ)`:DIRTY.size?`● Đang chờ đồng bộ (${DIRTY.size} bảng)`:SHEET.ready?`● Đã đồng bộ (${SHEET.title||'Sheet'})`:'● Sheet đã nối · chưa đồng bộ';
+    s.style.color=(off||DIRTY.size)?'var(--amberT)':'';
   }
   
   if(!$('#v-admin').hidden)drawAdmin();
@@ -3869,7 +3890,7 @@ function drawGs(){
 function openNote(){openM(`<h3>Ghi chú cho Bàn ${curT}</h3><input id="nt"maxlength="120"value="${esc(NOTES[curT]||'')}"placeholder="Ví dụ: Ít ngọt, mang ra cùng lúc…"><div class="acts"><button class="btn"id="mc">Hủy</button><button class="btn r"id="ntx">Xóa ghi chú</button><button class="btn d"id="nts">Lưu</button></div>`);$('#nt').focus()}
 function showNote(){const n=NOTES[curT]||'',b=$('#notebox');b.hidden=!n;b.textContent='Ghi chú: '+n;$('#memotxt').textContent=n||'Chưa có ghi chú'}
 let LAST_MUTATION_AT=0;
-const touch=(...t)=>{LAST_MUTATION_AT=Date.now();saveLocalState();if(SHEET&&SHEET.ready){t.forEach(x=>DIRTY.add(x));clearTimeout(FT);FT=setTimeout(flush,150)}};
+const touch=(...t)=>{LAST_MUTATION_AT=Date.now();saveLocalState();if(SHEET&&SHEET.ready){t.forEach(x=>DIRTY.add(x));saveDirty();drawGs();clearTimeout(FT);FT=setTimeout(flush,150)}};
 
 const GS_CODE=`const TABS = ['Kho','DonHang','NhapKho','BaoCao','BaoCaoTaiChinh','ThucDon','Ban','TaiKhoan','CaLamViec','CauHinh'];
 const ADMIN_EMAIL = 'admin@yourdomain.com';
@@ -4158,8 +4179,8 @@ function rowsOf(tab){
   return[['Bàn','Trạng thái','Ghi chú','Đơn mở','Chi tiết đơn JSON'],...TBL.map(t=>{const o=ordOf(t);return['Bàn '+t.id,o.length?'Có đơn ('+o.length+'món)':'Trống',NOTES[t.id]||'',o.map(x=>x.n+'×'+x.q).join('; '),JSON.stringify({id:t.id,note:NOTES[t.id]||'',order:o})].map(clean)})];
 }
 async function writeTab(tab){const v=rowsOf(tab);await gs('clear_values',{spreadsheetId:SHEET.id,range:tab+'!A1:Z2000'});await gs('update_values',{spreadsheetId:SHEET.id,range:tab+'!A1',values:v})}
-async function flush(){if(!SHEET||!SHEET.ready||!DIRTY.size)return;if(FLYING)return FLYING;const list=[...DIRTY];DIRTY.clear();
-  FLYING=(async()=>{try{await Promise.all(list.map(t=>writeTab(t)))}catch(e){list.forEach(t=>DIRTY.add(t));toast('Đồng bộ Sheet lỗi: '+gsErr(e))}finally{FLYING=null;if(DIRTY.size){clearTimeout(FT);FT=setTimeout(flush,150)}}})();return FLYING}
+async function flush(silent=false){if(!SHEET||!SHEET.ready||!DIRTY.size)return;if(FLYING)return FLYING;const list=[...DIRTY];DIRTY.clear();saveDirty();
+  FLYING=(async()=>{try{await Promise.all(list.map(t=>writeTab(t)));drawGs();}catch(e){list.forEach(t=>DIRTY.add(t));saveDirty();drawGs();if(!silent)toast('Đang lưu cục bộ (mất mạng/lỗi kết nối) · sẽ tự đồng bộ khi có mạng lại');}finally{FLYING=null;if(DIRTY.size&&navigator.onLine){clearTimeout(FT);FT=setTimeout(()=>flush(true),3000)}}})();return FLYING}
 function vals(p){if(!p||typeof p!=='object')return null;if(Array.isArray(p.values))return p.values;for(const k in p){const v=vals(p[k]);if(v)return v}return null}
 function parseId(s){
   const raw=String(s||'').trim();
@@ -4410,7 +4431,7 @@ function openSheet(){
       <span>Đang liên kết: <b>${esc(SHEET.title||'Google Sheet')}</b></span>
       <a href="${openLink}"target="_blank"rel="noopener"style="color:var(--gt);font-weight:700;text-decoration:underline;font-size:12px">Mở file Google Sheet</a>
     </div>
-    <small style="display:block;margin-top:4px">ID: ${esc(SHEET.id)} · ${SHEET.ready?'● Đang đồng bộ tự động 10 bảng dữ liệu (gồm Kho &amp; Báo cáo tài chính)':'● Đã kết nối · hãy bấm "Ghi đè dữ liệu lên Sheet"hoặc "Lấy dữ liệu từ Sheet"'}</small>
+    <small style="display:block;margin-top:4px">ID: ${esc(SHEET.id)} · ${SHEET.ready?'● Đang đồng bộ tự động 10 bảng dữ liệu (gồm Kho &amp; Báo cáo tài chính)':'● Đã kết nối · tự động đồng bộ 10 bảng dữ liệu &amp; hàng đợi ngoại tuyến'}</small>
   </div>`:''}
 
   <details style="margin-top:10px;background:var(--bg);padding:10px 12px;border-radius:10px;border:1px solid var(--line)"${!SHEET?'open':''}>
@@ -4439,10 +4460,17 @@ function openSheet(){
     <small style="display:block;margin-top:4px">Các tab mặc định: ${TABS.join(', ')}</small>
   </div>`:''}
 
+  <div style="margin-top:12px;padding:10px 12px;background:var(--soft);border-radius:10px;border:1px solid var(--line);font-size:12px;line-height:1.45">
+    <b>Cơ chế Đồng bộ tự động &amp; Ngoại tuyến (Offline-first):</b>
+    <ul style="margin:4px 0 0 16px;padding:0">
+      <li>Hệ thống tự động tải dữ liệu từ Sheet ngay khi đăng nhập và tự động đồng bộ 2 chiều mỗi 2.5 giây.</li>
+      <li>Khi mất mạng, mọi thay đổi được lưu cục bộ trên máy (hàng đợi ngoại tuyến). Khi có mạng lại, hệ thống sẽ <b>tự động đồng bộ</b> hoặc bạn bấm <b>Cập nhật &amp; Kiểm tra lại</b> để đồng bộ ngay từ đầu đến cuối.</li>
+    </ul>
+  </div>
   <div class="acts">
     <button class="btn"id="mc">Đóng</button>
-    ${SHEET?`<button class="btn r"id="gsrm">Ngắt liên kết</button><button class="btn o"id="gspull">Lấy dữ liệu từ Sheet</button><button class="btn g"id="gspush">Ghi đè dữ liệu lên Sheet</button>`:''}
-    <button class="btn d"id="gslink">${SHEET?'Cập nhật &amp; Kiểm tra lại':'Tạo / Liên kết Google Sheet'}</button>
+    ${SHEET?`<button class="btn r"id="gsrm">Ngắt liên kết</button>`:''}
+    <button class="btn d"id="gslink">${SHEET?'Cập nhật &amp; Kiểm tra lại (Đồng bộ ngay)':'Tạo / Liên kết Google Sheet'}</button>
   </div>`);
 }
 $('#gsbtn').onclick=openSheet;
@@ -4497,15 +4525,10 @@ MB.addEventListener('click',async e=>{
   }
 });
 
-// Khởi tạo trạng thái sạch hoàn toàn ở lần mở đầu tiên của phiên bản mới
-const FRESH_RESET_KEY='nl_clean_slate_v3_3_3_5_3_3_5';
+// Giữ nguyên toàn bộ trạng thái, giao diện quán và phiên đăng nhập khi F5 (tải lại trang)
+const FRESH_RESET_KEY='nl_clean_slate_v3_3_3_5_3_3_5_3';
 try{
   if(!localStorage.getItem(FRESH_RESET_KEY)){
-    [
-      'nl_app_state_v1','nl_acc','nl_shop','nl_shifts_v1',
-      'nl_gs','nl_session_v1','nl_theme_cfg_v1','nl_hw_cfg_v1'
-    ].forEach(k=>localStorage.removeItem(k));
-    sessionStorage.removeItem('nl_srv_tok');
     localStorage.setItem(FRESH_RESET_KEY,'1');
   }
 }catch(e){}
@@ -4541,15 +4564,42 @@ try{
 if(!restoredInstant){
   drawGs();drawCats();drawFavs();drawOpts();drawOrder();drawRep();scan('first');tick();
 }
+async function autoSyncFullCycle(silent=true){
+  if(!SHEET||!SHEET.url||!SHEET.id||!navigator.onLine)return;
+  try{
+    if(DIRTY.size>0){
+      await flush(silent);
+    }
+    if(CUR&&!SERVER_TOKEN){
+      const lg=await gs('login',{spreadsheetId:SHEET.id,user:CUR.user,name:CUR.name,role:CUR.role,salt:CUR.s,passHash:CUR.h,bootstrapFirst:true});
+      if(lg&&lg.payload&&lg.payload.token){SERVER_TOKEN=lg.payload.token;try{sessionStorage.setItem('nl_srv_tok',SERVER_TOKEN)}catch(_){}}
+    }
+    if(SHEET.ready&&CUR&&SERVER_TOKEN&&DIRTY.size===0){
+      await pullSheet({force:true});
+    }
+    drawGs();
+  }catch(_){}
+}
+window.addEventListener('online',()=>{
+  drawGs();
+  if(SHEET&&SHEET.url&&SHEET.id){
+    toast('Đã có mạng trở lại · đang tự động đồng bộ toàn bộ dữ liệu với Google Sheet…');
+    autoSyncFullCycle(false).then(()=>{
+      if(DIRTY.size===0)toast('Đã đồng bộ hoàn tất dữ liệu từ đầu đến cuối với Google Sheet!');
+    });
+  }
+});
+window.addEventListener('offline',()=>{
+  drawGs();
+  toast('Mất kết nối mạng · dữ liệu sẽ được lưu cục bộ và tự động đồng bộ khi có mạng lại');
+});
 (async()=>{
   if(SHEET&&SHEET.url&&SHEET.id){
     await syncAccountsFromCloud(SHEET.id);
     if(CUR){
       const refreshed=ACC.find(a=>a.user===CUR.user);
       if(refreshed)CUR=refreshed;
-    }
-    if(SHEET.ready&&CUR&&SERVER_TOKEN){
-      try{await pullSheet({force:true});}catch(_){}
+      await autoSyncFullCycle(true);
     }
   }
 })();
