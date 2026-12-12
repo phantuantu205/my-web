@@ -3979,7 +3979,7 @@ function loadLocalState(){
     if(typeof st.curT==='number')curT=st.curT;
     if(typeof st.cat==='number')cat=st.cat;
     if(st.cfg&&typeof st.cfg==='object')cfg={...cfg,...st.cfg};
-    if(st.grp&&typeof st.grp==='object'&&Object.keys(st.grp).length){for(const k of Object.keys(GRP))delete GRP[k];Object.assign(GRP,st.grp)}
+    if(st.grp&&typeof st.grp==='object'&&Object.keys(st.grp).length){for(const k of Object.keys(GRP))delete GRP[k];Object.entries(st.grp).forEach(([k,v])=>{if(k.toLowerCase()!=='nhóm'&&v&&String(v.n||'').trim().toLowerCase()!=='nguyên liệu')GRP[k]=v;})}
     if(Array.isArray(st.lots))LOTS=st.lots;
     if(Array.isArray(st.cats)&&st.cats.length)CATS=st.cats;
     if(Array.isArray(st.sz)&&st.sz.length)SZ=st.sz;
@@ -4357,6 +4357,30 @@ function parseId(s){
   return m?m[1]:raw;
 }
 
+function parseSheetNum(v){
+  if(typeof v==='number')return isFinite(v)?v:0;
+  let s=String(v??'').trim().replace(/[^0-9.,\-]/g,'');
+  if(!s)return 0;
+  if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');
+  else if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');
+  else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');
+  else if((s.match(/,/g)||[]).length>1)s=s.replace(/,/g,'');
+  else if(s.includes(',')&&!s.includes('.'))s=s.replace(',','.');
+  const n=parseFloat(s);
+  return isFinite(n)?n:0;
+}
+function isKhoHeaderRow(code,gn,gCol){
+  const c=String(code||'').trim().toLowerCase();
+  const n=String(gn||'').trim().toLowerCase();
+  const g=String(gCol||'').trim().toLowerCase();
+  return c==='mã lô'||n==='nguyên liệu'||(c==='mã lô'&&g==='nhóm');
+}
+function isMenuHeaderRow(name,catCol){
+  const n=String(name||'').trim().toLowerCase();
+  const c=String(catCol||'').trim().toLowerCase();
+  return n==='tên món'&&(c==='danh mục'||!c);
+}
+
 async function pullSheet(opts={}){
   if(!opts.force&&typeof DIRTY!=='undefined'&&DIRTY.size>0){
     await flush();
@@ -4375,6 +4399,50 @@ async function pullSheet(opts={}){
   ]);
   const rows=vals(r.payload);
   if(!rows)throw new Error('Không đọc được dữ liệu từ file Sheet');
+  // Nạp cấu hình quán & danh mục món trước khi phân tích thực đơn
+  try{
+    const cfgRows=vals(cfgRes.payload);
+    if(cfgRows&&cfgRows.length){
+      const map={};
+      cfgRows.forEach(row=>{if(row&&row[0]&&String(row[0]).trim().toLowerCase()!=='khóa cấu hình')map[String(row[0]).trim()]=row[1];});
+      if(map.SHOP_JSON){
+        try{
+          const parsedShop=JSON.parse(String(map.SHOP_JSON));
+          if(parsedShop&&parsedShop.name){
+            const curOw=SHOP.bankOwnerRole||emptyBank();
+            const curAd=SHOP.bankAdminRole||emptyBank();
+            const norm=normBankObj(parsedShop);
+            if(!norm.bankOwnerRole.bankQr&&curOw.bankQr)norm.bankOwnerRole.bankQr=curOw.bankQr;
+            if(!norm.bankOwnerRole.walletQr&&curOw.walletQr)norm.bankOwnerRole.walletQr=curOw.walletQr;
+            if(!norm.bankAdminRole.bankQr&&curAd.bankQr)norm.bankAdminRole.bankQr=curAd.bankQr;
+            if(!norm.bankAdminRole.walletQr&&curAd.walletQr)norm.bankAdminRole.walletQr=curAd.walletQr;
+            SHOP=norm;saveShop();applyShop();
+          }
+        }catch(_){}
+      }
+      if(map.CATS_JSON){
+        try{
+          const parsedCats=JSON.parse(String(map.CATS_JSON));
+          if(Array.isArray(parsedCats)&&parsedCats.length)CATS=parsedCats;
+        }catch(_){}
+      }
+      if(map.FAVS_JSON){
+        try{
+          const parsedFavs=JSON.parse(String(map.FAVS_JSON));
+          if(Array.isArray(parsedFavs))FAVS=parsedFavs;
+        }catch(_){}
+      }
+      if(map.THEME_JSON){
+        try{
+          const parsedTheme=JSON.parse(String(map.THEME_JSON));
+          if(parsedTheme&&typeof parsedTheme==='object'){
+            THEME_CFG={...DEFAULT_THEME,...parsedTheme};
+            saveCustomTheme();
+          }
+        }catch(_){}
+      }
+    }
+  }catch(_){}
   const byN={};Object.entries(GRP).forEach(([k,v])=>byN[v.n.toLowerCase()]=k);
   const hasCatRows=rows.some(x=>String(x[0]||'').trim()==='__DANH_MUC_NL__');
   const nextGRP={};
@@ -4385,8 +4453,8 @@ async function pullSheet(opts={}){
       const gId=String(x[1]||'').trim()||('g'+(++GN));
       const u=String(x[4]||'g').trim()||'g';
       const euName=String(x[8]||'').trim()||(u==='g'?'kg':u==='ml'?'lít':'cái');
-      const euMul=+x[9]||(u==='cái'?1:1000);
-      const c=+x[7]||0;
+      const euMul=parseSheetNum(x[9])||(u==='cái'?1:1000);
+      const c=parseSheetNum(x[7]);
       const obj={n:gn,c:String(x[6]||'NL').trim(),u,eu:[euName,euMul],cost:c};
       if(euName==='hộp'||String(x[10]||'').trim()==='box')obj.box=1;
       nextGRP[gId]=obj;
@@ -4397,25 +4465,56 @@ async function pullSheet(opts={}){
     Object.assign(GRP,nextGRP);
   }
   const L=[];
-  rows.forEach((x,i)=>{const code=String(x[0]||'').trim(),gn=String(x[2]||'').trim();if(!code||!gn||code==='__DANH_MUC_NL__')return;
-    let g=String(x[1]||'').trim();if(!GRP[g])g=byN[gn.toLowerCase()];
+  rows.forEach((x,i)=>{
+    const code=String(x[0]||'').trim(),gn=String(x[2]||'').trim(),gRaw=String(x[1]||'').trim();
+    if(!code||!gn||code==='__DANH_MUC_NL__'||isKhoHeaderRow(code,gn,gRaw))return;
+    let g=gRaw;if(!GRP[g])g=byN[gn.toLowerCase()];
     if(!g){
-      g=String(x[1]||'').trim()||('g'+(++GN));
+      g=gRaw||('g'+(++GN));
       const u=String(x[4]||'g').trim()||'g';
-      GRP[g]={n:gn,c:code.split('·')[0].trim()||'NL',u,eu:[u==='g'?'kg':u==='ml'?'lít':'cái',u==='cái'?1:1000],cost:+x[7]||0};
+      GRP[g]={n:gn,c:code.split('·')[0].trim()||'NL',u,eu:[u==='g'?'kg':u==='ml'?'lít':'cái',u==='cái'?1:1000],cost:parseSheetNum(x[7])};
       byN[gn.toLowerCase()]=g;
     }
-    const v=+x[3]||0,d=String(x[5]||'').slice(0,10)||addDays(30),c=+x[7]||GRP[g].cost||0,mx=Math.max(+x[8]||v,v,1),impDt=String(x[9]||'').slice(0,10),lid=String(x[10]||'').trim()||('l'+(i+1));
+    const v=parseSheetNum(x[3]),d=String(x[5]||'').slice(0,10)||addDays(30),c=parseSheetNum(x[7])||GRP[g].cost||0,mx=Math.max(parseSheetNum(x[8])||v,v,1),impDt=String(x[9]||'').slice(0,10),lid=String(x[10]||'').trim()||('l'+(i+1));
     if(c>0)GRP[g].cost=c;
     const lNum=lid.match(/^l(\d+)$/);if(lNum)LN=Math.max(LN,+lNum[1]);
-    L.push({id:lid,g,code,v,max:mx,d,cost:c,importDate:impDt})});
+    L.push({id:lid,g,code,v,max:mx,d,cost:c,importDate:impDt});
+  });
   const mr=vals(m.payload);
-  if(Array.isArray(mr)){const oldImgMap={};MENU.forEach(om=>{if(om.img)oldImgMap[om.n.toLowerCase()]=om.img});const M2=[],TP2=[['Không topping',0,{}]];mr.forEach(x=>{const n=String(x[0]||'').trim();if(!n)return;const catCol=String(x[1]||'').trim();let rec={},cSlots=[];try{rec=JSON.parse(x[5]||x[3]||'{}')}catch(e){}try{cSlots=JSON.parse(x[8]||'[]')}catch(e){}if(catCol==='__TOPPING__'||String(x[6]||'').trim()==='topping'){TP2.push([n,+x[2]||0,rec]);return;}const ci=CATS.findIndex(c=>c[1]===catCol);if(ci<0)return;const pM=+x[2]||30000;const prices=(x[3]!==undefined&&x[4]!==undefined&&x[3]!==''&&x[4]!=='')?[+x[3]||0,pM,+x[4]||0]:null;const tg=['bestseller','combo','normal'].includes(String(x[6]||'').trim())?String(x[6]).trim():'normal';const ds=String(x[7]||'').trim();const szCol=String(x[9]||'').trim();const noSize=szCol.startsWith('NOSIZE');const unitLabel=noSize?(szCol.split(':')[1]||'Phần'):'';M2.push({n,c:ci,p:pM,prices:noSize?null:prices,tag:tg,noSize,unitLabel,desc:ds,img:oldImgMap[n.toLowerCase()]||'',r:rec,comboSlots:Array.isArray(cSlots)?cSlots:[]})});MENU=M2;TP=TP2}
+  if(Array.isArray(mr)){
+    const oldImgMap={};MENU.forEach(om=>{if(om.img)oldImgMap[om.n.toLowerCase()]=om.img});
+    const M2=[],TP2=[['Không topping',0,{}]];
+    mr.forEach(x=>{
+      const n=String(x[0]||'').trim();
+      const catCol=String(x[1]||'').trim();
+      if(!n||isMenuHeaderRow(n,catCol))return;
+      let rec={},cSlots=[];
+      try{rec=JSON.parse(x[5]||x[3]||'{}')}catch(e){}
+      try{cSlots=JSON.parse(x[8]||'[]')}catch(e){}
+      if(catCol==='__TOPPING__'||String(x[6]||'').trim()==='topping'){TP2.push([n,parseSheetNum(x[2]),rec]);return;}
+      let ci=CATS.findIndex(c=>c[1].toLowerCase()===catCol.toLowerCase());
+      if(ci<0&&catCol){
+        const nextCatCode='DM'+String(CATS.length+1).padStart(2,'0');
+        CATS.push([nextCatCode,catCol]);
+        ci=CATS.length-1;
+      }
+      if(ci<0)return;
+      const pM=parseSheetNum(x[2])||30000;
+      const prices=(x[3]!==undefined&&x[4]!==undefined&&x[3]!==''&&x[4]!=='')?[parseSheetNum(x[3]),pM,parseSheetNum(x[4])]:null;
+      const tg=['bestseller','combo','normal'].includes(String(x[6]||'').trim())?String(x[6]).trim():'normal';
+      const ds=String(x[7]||'').trim();
+      const szCol=String(x[9]||'').trim();
+      const noSize=szCol.startsWith('NOSIZE');
+      const unitLabel=noSize?(szCol.split(':')[1]||'Phần'):'';
+      M2.push({n,c:ci,p:pM,prices:noSize?null:prices,tag:tg,noSize,unitLabel,desc:ds,img:oldImgMap[n.toLowerCase()]||'',r:rec,comboSlots:Array.isArray(cSlots)?cSlots:[]});
+    });
+    MENU=M2;TP=TP2;
+  }
   const ir=vals(imp.payload);
   if(Array.isArray(ir)){
     const IM2=[];
     ir.forEach(x=>{
-      const t=String(x[0]||'').trim(),code=String(x[1]||'').trim(),gn=String(x[2]||'').trim(),qty=+x[3]||0,uc=+x[4]||0,tot=+x[5]||0,gCol=String(x[6]||'').trim();
+      const t=String(x[0]||'').trim(),code=String(x[1]||'').trim(),gn=String(x[2]||'').trim(),qty=parseSheetNum(x[3]),uc=parseSheetNum(x[4]),tot=parseSheetNum(x[5]),gCol=String(x[6]||'').trim();
       if(!t||!gn||t.toLowerCase()==='thời gian')return;
       const g=(gCol&&GRP[gCol])?gCol:(byN[gn.toLowerCase()]||Object.keys(GRP).find(k=>GRP[k].n===gn)||gCol||gn);
       IM2.push({t,iso:parseIsoFromStr(t),g,code,qty,unitCost:uc,total:tot});
@@ -4432,7 +4531,7 @@ async function pullSheet(opts={}){
       if(x.length>=10&&x[9]){try{usedObj=JSON.parse(String(x[9]))}catch(_){}}
       O2.push({
         t,iso:parseIsoFromStr(t),table:x[1]||'',no:String(x[2]||''),items:String(x[3]||''),
-        total:+x[4]||0,cost:hasNewCols?(+x[5]||0):0,used:usedObj,
+        total:parseSheetNum(x[4]),cost:hasNewCols?parseSheetNum(x[5]):0,used:usedObj,
         payMethod:hasNewCols?String(x[6]||'Tiền mặt'):String(x[5]||'Tiền mặt'),
         shift:hasNewCols?String(x[7]||''):String(x[6]||''),
         note:hasNewCols?String(x[8]||''):String(x[7]||'')
@@ -4457,8 +4556,8 @@ async function pullSheet(opts={}){
           hrs:meta.hrs||getShiftHours(String(x[2]||'').trim()),
           from:String(x[3]||'').trim(),
           to:String(x[4]||'').trim(),
-          n:+x[5]||0,
-          rev:+x[6]||0,
+          n:parseSheetNum(x[5]),
+          rev:parseSheetNum(x[6]),
           req:Array.isArray(meta.req)?meta.req:[],
           note:String(x[8]||'').trim(),
           items:Array.isArray(meta.items)?meta.items:[],
@@ -4500,50 +4599,6 @@ async function pullSheet(opts={}){
     }
   }catch(_){}
   try{
-    const cfgRows=vals(cfgRes.payload);
-    if(cfgRows&&cfgRows.length){
-      const map={};
-      cfgRows.forEach(r=>{if(r&&r[0])map[String(r[0]).trim()]=r[1];});
-      if(map.SHOP_JSON){
-        try{
-          const parsedShop=JSON.parse(String(map.SHOP_JSON));
-          if(parsedShop&&parsedShop.name){
-            const curOw=SHOP.bankOwnerRole||emptyBank();
-            const curAd=SHOP.bankAdminRole||emptyBank();
-            const norm=normBankObj(parsedShop);
-            // Giữ ảnh QR lớn cục bộ nếu trên Sheet rút gọn
-            if(!norm.bankOwnerRole.bankQr&&curOw.bankQr)norm.bankOwnerRole.bankQr=curOw.bankQr;
-            if(!norm.bankOwnerRole.walletQr&&curOw.walletQr)norm.bankOwnerRole.walletQr=curOw.walletQr;
-            if(!norm.bankAdminRole.bankQr&&curAd.bankQr)norm.bankAdminRole.bankQr=curAd.bankQr;
-            if(!norm.bankAdminRole.walletQr&&curAd.walletQr)norm.bankAdminRole.walletQr=curAd.walletQr;
-            SHOP=norm;saveShop();applyShop();
-          }
-        }catch(_){}
-      }
-      if(map.CATS_JSON){
-        try{
-          const parsedCats=JSON.parse(String(map.CATS_JSON));
-          if(Array.isArray(parsedCats)&&parsedCats.length)CATS=parsedCats;
-        }catch(_){}
-      }
-      if(map.FAVS_JSON){
-        try{
-          const parsedFavs=JSON.parse(String(map.FAVS_JSON));
-          if(Array.isArray(parsedFavs))FAVS=parsedFavs;
-        }catch(_){}
-      }
-      if(map.THEME_JSON){
-        try{
-          const parsedTheme=JSON.parse(String(map.THEME_JSON));
-          if(parsedTheme&&typeof parsedTheme==='object'){
-            THEME_CFG={...DEFAULT_THEME,...parsedTheme};
-            saveCustomTheme();
-          }
-        }catch(_){}
-      }
-    }
-  }catch(_){}
-  try{
     const banRows=vals(banRes.payload);
     if(banRows&&banRows.length){
       const T2=[],N2={};
@@ -4561,9 +4616,9 @@ async function pullSheet(opts={}){
               if(+parsed.id>0)id=+parsed.id;
               if(Array.isArray(parsed.order))ordArr=parsed.order.map(it=>({
                 n:String(it.n||''),
-                p:+it.p||0,
+                p:parseSheetNum(it.p),
                 o:String(it.o||''),
-                q:Math.max(1,+it.q||1),
+                q:Math.max(1,parseSheetNum(it.q)||1),
                 r:(it.r&&typeof it.r==='object')?it.r:{}
               })).filter(it=>it.n);
               if(typeof parsed.note==='string')noteTxt=parsed.note;
@@ -4617,9 +4672,9 @@ async function pullPosFast(){
             if(+parsed.id>0)id=+parsed.id;
             if(Array.isArray(parsed.order))ordArr=parsed.order.map(it=>({
               n:String(it.n||''),
-              p:+it.p||0,
+              p:parseSheetNum(it.p),
               o:String(it.o||''),
-              q:Math.max(1,+it.q||1),
+              q:Math.max(1,parseSheetNum(it.q)||1),
               r:(it.r&&typeof it.r==='object')?it.r:{}
             })).filter(it=>it.n);
             if(typeof parsed.note==='string')noteTxt=parsed.note;
@@ -4649,14 +4704,14 @@ async function pullPosFast(){
     const byN={};Object.entries(GRP).forEach(([k,v])=>byN[v.n.toLowerCase()]=k);
     const L=[];
     rows.forEach((x,i)=>{
-      const code=String(x[0]||'').trim(),gn=String(x[2]||'').trim();
-      if(!code||!gn||code==='__DANH_MUC_NL__')return;
-      let g=String(x[1]||'').trim();if(!GRP[g])g=byN[gn.toLowerCase()];
+      const code=String(x[0]||'').trim(),gn=String(x[2]||'').trim(),gRaw=String(x[1]||'').trim();
+      if(!code||!gn||code==='__DANH_MUC_NL__'||isKhoHeaderRow(code,gn,gRaw))return;
+      let g=gRaw;if(!GRP[g])g=byN[gn.toLowerCase()];
       if(!g)return;
-      const v=+x[3]||0,d=String(x[5]||'').slice(0,10)||addDays(30),c=+x[7]||GRP[g].cost||0,mx=Math.max(+x[8]||v,v,1),impDt=String(x[9]||'').slice(0,10),lid=String(x[10]||'').trim()||('l'+(i+1));
+      const v=parseSheetNum(x[3]),d=String(x[5]||'').slice(0,10)||addDays(30),c=parseSheetNum(x[7])||GRP[g].cost||0,mx=Math.max(parseSheetNum(x[8])||v,v,1),impDt=String(x[9]||'').slice(0,10),lid=String(x[10]||'').trim()||('l'+(i+1));
       L.push({id:lid,g,code,v,max:mx,d,cost:c,importDate:impDt});
     });
-    if(L.length&&JSON.stringify(LOTS)!==JSON.stringify(L)){
+    if(JSON.stringify(LOTS)!==JSON.stringify(L)&&(L.length||rows.some(x=>String(x[0]||'').trim()==='__DANH_MUC_NL__'))){
       LOTS=L;LN=Math.max(LN,L.length);
       changed=true;
     }
